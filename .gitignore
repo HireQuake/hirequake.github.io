@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+.venv/
+*.db
+*.db-journal
+*.db.backup-*
+node_modules/
+dist/
+.env
+backend/data/geocode_cache.json
+.pytest_cache/
+frontend/public/data/
+frontend/public/layoffs/
+frontend/public/company/
+frontend/public/jobs/
+frontend/public/market/
+frontend/public/sitemap.xml
+frontend/public/robots.txt
+backend/ingestion/boards_found.json
+backend/ingestion/boards_checked.jsonl
+
+# Who follows what in the Telegram bot (encrypted, but still nobody's business)
+backend/bot_state.enc
+backend/bot_state.new
