@@ -187,14 +187,53 @@ Interactive documentation is at `/docs` of a running server.
 
 **Layer 1, the map (this repository today).** The interface is called Pulsemap.
 
-**Layer 2, the analysis.** Four modules on top of the same data. The full idea is in [docs/vision-ru.md](docs/vision-ru.md) (in Russian).
+**Layer 2, the analysis.** The idea is to answer one question with counts instead of headlines: *is AI really replacing people, or is the news just noisy?* Four modules on top of the same data; the original idea is in [docs/vision-ru.md](docs/vision-ru.md) (in Russian).
 
 | Module | Question | Already there | Missing |
 |---|---|---|---|
-| Net hiring delta | Where is hiring really growing? | Jobs gained and lost by company, city and kind of work | Layoffs in the same number; the map coloured by it |
-| Ghost job index | Which ads are not real openings? | Age of ads and reopened ads (`/api/quality`) | Reposts under a new number; a score |
-| Hub shift | Do jobs move to cheaper cities? | Jobs and layoffs by company, city and kind of work | Comparison over time; flows on the map |
-| Task drift and AI exposure | How do the jobs themselves change? | Skills counted weekly; seniority of each job | Ad texts are not stored yet; the comparison itself |
+| 1. Net hiring delta | Where is hiring really growing? | Jobs gained and lost by company, city and kind of work; layoff notices with headcount | Layoffs in the same number; the map coloured by it |
+| 2. Ghost job index | Which ads are not real openings? | Age of ads and reopened ads (`/api/quality`) | Reposts under a new number; a score |
+| 3. Hub shift | Do jobs move to cheaper cities? | Jobs and layoffs by company, city and kind of work | Comparison over time; flows on the map |
+| 4. Task drift and AI exposure | How do the jobs themselves change? | Skills counted weekly; seniority of each job | Ad texts are not stored yet; the comparison itself |
+
+### The plan
+
+The order follows one rule: **history cannot be bought back, only collected.** So what has to be stored goes first, the cheap modules come next, and the ones that need months of history come last.
+
+**Step 0. Start collecting what the later modules need.** Nothing is shown to users yet.
+- Store the text of every ad, once per change: a new table keyed by job and text hash, with the date it was first seen. Only a changed text adds a row.
+- Make the repost check independent of the title: hash the description, so a job that is closed and opened again under a new number is still the same job.
+- Keep a weekly snapshot of open jobs per company, city, kind of work and seniority, so that "what was open on that day" is a lookup instead of a rebuild.
+- Estimate the storage first. The texts stay in the database and out of the static GitHub Pages export, which is limited to 1 GB.
+- Workday ads are the gap: their text is not read today. Decide whether to read it, within what `robots.txt` and the terms allow.
+
+**Step 1. Net hiring delta.** Needs no new data.
+- `Net delta = opened - closed - confirmed layoffs` for each company, city and kind of work, over 7 and 30 days.
+- Count only employers followed the whole period, as `/api/changes` already does, so a new source is not a hiring boom.
+- Add `/api/delta`, colour the map by it (green growing, red shrinking, grey flat) and add a short line on every company and city page.
+- A layoff notice is placed where the notice says, which is not always where the jobs were. Show it as a separate number next to the delta before folding it in.
+
+**Step 2. Ghost job index.** Needs step 0 for reposts; age and stale share can start at once.
+- Three numbers per company and per office: median age of ads, share of ads older than 60 and 90 days, and repost rate.
+- A score from 0 to 100 with its parts shown, never the score alone. A "Hide zombie jobs" filter on the map.
+- Below a minimum number of ads, show "not enough data" instead of a score.
+
+**Step 3. Hub shift.** Needs a few months of snapshots from step 0.
+- For one company and one kind of work, compare roles closed in expensive hubs with roles opened in cheaper ones in a window of ±60 days.
+- Start with a fixed list of hub pairs, then let the data suggest others. Show flows as arcs on the globe.
+- Report it as "consistent with moving jobs", not as proof: the same company can open roles in a new city for many reasons.
+
+**Step 4. Task drift and AI exposure.** Needs step 0 and a few months of texts.
+- *Junior squeeze*: the share of junior and intern jobs against middle and senior, by kind of work, month by month. This can start as soon as step 1 is done, because seniority is already stored.
+- *Task drift*: each month, compare the texts of the same job at the same company; list the skills and duties that disappeared and those that appeared. An LLM reads the texts. Its output is checked by hand on a sample first, the way the 300-job check was done for roles.
+- *AI exposure against reality*: join a published measure of how exposed each occupation is to the actual change in open jobs. The finding worth reporting is a role that is highly exposed and still growing.
+
+**Rules for all four modules**
+- Every number comes with the date, the sample size and what is not covered, as the MCP answers already do.
+- A small sample is shown as unknown, not as a small number.
+- Nothing is said about a named company that the counts do not support.
+- Every module has a methods page and is checked by hand on a random sample before it is published.
+- Each result is reachable from `/mcp`, so an assistant can quote the count instead of the headline.
 
 Ideas and help are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) shows how to add a company or a source.
 
