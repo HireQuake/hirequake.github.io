@@ -1,0 +1,76 @@
+# The whole product on one machine:
+#
+#     docker compose up --build -d          ->  http://localhost:8000
+#
+# One image serves the map, the pages and the API from the same address; the
+# scheduler runs the same image and collects data every 6 hours.
+#
+# Before exposing it to the internet, put these in a .env file next to this
+# one: POSTGRES_PASSWORD, SITE_URL (https://your.domain) and PULSEMAP_CONTACT.
+
+x-logging: &logging
+  # Docker's default log driver has no size limit and eventually fills the disk.
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+x-app: &app
+  build: .
+  image: pulsemap
+  restart: unless-stopped
+  logging: *logging
+  environment: &env
+    DATABASE_URL: postgresql+psycopg2://jobmap:${POSTGRES_PASSWORD:-jobmap}@postgres:5432/jobmap
+    SITE_URL: ${SITE_URL:-http://localhost:8000}
+    PULSEMAP_CONTACT: ${PULSEMAP_CONTACT:-}
+    GDELT_CONTACT: ${PULSEMAP_CONTACT:-}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: jobmap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jobmap}
+      POSTGRES_DB: jobmap
+    # No published port: only the containers below need to reach it.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobmap"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    <<: *app
+    # Migrations first, so an update never serves a schema it does not match.
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Separate from the API: a long collection must not slow requests down.
+  scheduler:
+    <<: *app
+    command: python run_ingest.py --loop --interval 21600 --no-demo --live --ats --workday --warn-states --europe --national --jobpostings
+    environment:
+      <<: *env
+      NOMINATIM_FALLBACK: "1"
+    depends_on:
+      # Healthy means the migrations are done.
+      backend: { condition: service_healthy }
+    volumes:
+      # Keeps the geocoder's cache, which costs a second per place to rebuild.
+      - geocache:/app/backend/data
+
+volumes:
+  pgdata:
+  geocache:

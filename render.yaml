@@ -1,0 +1,24 @@
+# Render blueprint: New > Blueprint > pick this repository.
+# Creates the site, the database and a collection job that runs every 6 hours.
+databases:
+  - name: pulsemap-db
+    databaseName: pulsemap
+
+services:
+  - type: web
+    name: pulsemap
+    runtime: docker
+    healthCheckPath: /api/health
+    envVars: &env
+      - key: DATABASE_URL
+        fromDatabase: { name: pulsemap-db, property: connectionString }
+      - key: SITE_URL
+        sync: false        # asked once: https://<the address Render gives you>
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+  - type: cron
+    name: pulsemap-collect
+    runtime: docker
+    schedule: "17 */6 * * *"
+    dockerCommand: python run_ingest.py --no-demo --live --ats --workday --warn-states --europe --national --jobpostings
+    envVars: *env
