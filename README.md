@@ -1,6 +1,6 @@
 <div align="center">
 
-# Ostinato
+# Hire Quake. 
 
 **The tech job market on one map: who is hiring, who is cutting, and where.**
 
