@@ -1,0 +1,22 @@
+{
+  "name": "pulsemap-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node test/dataset.test.mjs && node test/css-classes.test.mjs && node test/health-indicator.test.mjs && node test/static-api.test.mjs && node test/map-layers.test.mjs && node test/watchlist.test.mjs && node test/globe.test.mjs && node test/visits.test.mjs && node test/telegram.test.mjs && node test/i18n.test.mjs"
+  },
+  "dependencies": {
+    "maplibre-gl": "^5.24.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@maplibre/maplibre-gl-style-spec": "^24.8.1",
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.8"
+  }
+}
