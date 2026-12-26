@@ -2,6 +2,11 @@
 
 # hirequake.github.io
 
+
+
+https://github.com/Yedman3585/hirequake.github.io 
+https://github.com/HireQuake/hirequake.github.io
+
 **The tech job market on one map: who is hiring, who is cutting, and where.**
 
 [![CI](https://github.com/Yedman3585/HireQuake.io/actions/workflows/ci.yml/badge.svg)](https://github.com/Yedman3585/HireQuake.io/actions/workflows/ci.yml)
