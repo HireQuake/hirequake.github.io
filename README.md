@@ -1,6 +1,6 @@
 <div align="center">
 
-# Hire Quake
+# hirequake.github.io
 
 **The tech job market on one map: who is hiring, who is cutting, and where.**
 
