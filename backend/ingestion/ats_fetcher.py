@@ -96,6 +96,7 @@ def _build(source, slug, external_id, title, location_name, url, raw_date, count
         "raw_snippet": location_name,
         "workplace": workplace(location_name),
         "skills": None if text is None else extract(title, text),
+        "text": text,
         "dedupe_key": _dedupe_key(source, external_id),
         **{k: v for k, v in (details or {}).items() if v is not None},
     }
@@ -227,7 +228,8 @@ def _with_ad(source, slug, ad_id, title, place, url, workplace_, read, country=N
         ev["event_date"] = READ[ev["dedupe_key"]]
     else:
         published, text = read(url)
-        ev["event_date"], ev["skills"] = _parse_date(published), extract(title, plain_text(text or ""))
+        text = plain_text(text or "")
+        ev.update(event_date=_parse_date(published), skills=extract(title, text), text=text)
     return ev
 
 
@@ -321,7 +323,7 @@ def run():
     db = SessionLocal()
     try:
         READ.update(db.query(Event.dedupe_key, Event.event_date).filter(
-            Event.source_name.in_(("bamboohr", "gupy")), Event.skills.isnot(None)))
+            Event.source_name.in_(("bamboohr", "gupy")), Event.skills.isnot(None), Event.text_hash.isnot(None)))
         return boards.ingest(db, VENDORS)
     finally:
         db.close()

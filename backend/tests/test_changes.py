@@ -35,9 +35,9 @@ def test_opened_and_closed_are_counted_at_the_same_employers(site):  # noqa: F81
     since = changes.since_when(db)
     assert since.date() == _days(30).date()
     rows = changes.rows_since(db.query(changes.Event).filter_by(company="Steady"), db, since).all()
-    assert changes.compare(rows, since, lambda e: ["all"]) == {"all": (5, 10)}
+    assert vars(changes.movements(rows, since, lambda e: ["all"])["all"]) == dict(then=5, now=10, opened=8, closed=3)
     b = job_pages.board(db)
-    assert b.followed == 1 and b.moves["all"] == (5, 10) and b.moves["where", "berlin"] == (5, 10)
+    assert b.followed == 1 and all((m.then, m.now, m.opened, m.closed) == (5, 10, 8, 3) for m in (b.moves["all"], b.moves["where", "berlin"]))
     page = web.get("/company/steady/").text
     assert "<b>+5</b>jobs since " in page and "Change since" in page
     assert "<b>+5</b>jobs since " in web.get("/jobs/tech/berlin/").text

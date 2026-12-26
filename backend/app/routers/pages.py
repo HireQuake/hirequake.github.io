@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ..changes import compare, rows_since, signed, since_when
+from ..changes import movements, rows_since, signed, since_when
 from ..database import get_db
 from ..geocode import US_STATE_NAMES
 from ..jobkey import JOB
@@ -35,6 +35,7 @@ from ..models import Event
 from ..offices import offices, points, state_of
 from ..pagetext import RUSSIAN_SPEAKING, STATES, city, count, country, in_words, num, russian, speak_russian, t
 from ..places import country_name
+from ..standing import FEWEST_IN_CITY, UNDATED, enough, measure, repost_rate, reposts, score
 
 router = APIRouter(include_in_schema=False)
 
@@ -201,7 +202,7 @@ def russian_paths(db, build=False):
             jobs[j.company] = jobs.get(j.company, 0) + 1
             if any(e.country in RUSSIAN_SPEAKING for e in j.ads):
                 near_by.add(j.company)
-        paths = {"layoffs/", "company/", "jobs/", "market/", *(f"layoffs/{slug}/" for slug in area_index(db))}
+        paths = {"layoffs/", "company/", "jobs/", "market/", "methods/", *(f"layoffs/{slug}/" for slug in area_index(db))}
         paths |= {f"company/{slug}/" for slug, name in company_index(db).items() if jobs.get(name, 0) >= RUSSIAN_COMPANY or name in near_by}
         paths |= {b.path(what, where) for what, where in b.pages if not where or what in ("tech", "remote") or b.wheres[where].country in RUSSIAN_SPEAKING}
         _in_russian[b] = frozenset(paths)
@@ -232,7 +233,7 @@ def _page(title, description, path, body, feed=None, paths=frozenset()):
                 if feed else "")
     menu = "".join(f'<a href="{root}{p}">{t(name)}</a>' for p, name in (("jobs/", "Jobs"), ("market/", "Market"), ("layoffs/", "Layoffs"), ("company/", "Companies")))
     head = f'''{feed_tag}<link rel="stylesheet" href="{root}{CSS_ADDRESS}"></head><body>
-<header><a class="brand" href="{root or './'}">Pulsemap</a><a href="{root or './'}">{t("Map")}</a>{menu}@</header>
+<header><a class="brand" href="{root or './'}">Hire Quake</a><a href="{root or './'}">{t("Map")}</a>{menu}@</header>
 <main>{body}</main>'''
     languages = other = ""
     if russian():
@@ -249,12 +250,12 @@ def _page(title, description, path, body, feed=None, paths=frozenset()):
               when=f"{datetime.utcnow():%Y-%m-%d %H:%M}")
     return Response(media_type="text/html", content=f"""<!doctype html>
 <html lang="{"ru" if russian() else "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{_t(title)} | Pulsemap</title><meta name="description" content="{_t(description)}">
+<title>{_t(title)} | Hire Quake</title><meta name="description" content="{_t(description)}">
 <link rel="canonical" href="{_t(canonical)}">{languages}<link rel="icon" type="image/svg+xml" href="{root}{"../" if russian() else ""}favicon.svg">
 <meta property="og:title" content="{_t(title)}"><meta property="og:description" content="{_t(description)}">
 <meta property="og:url" content="{_t(canonical)}"><meta property="og:image" content="{_t(site_url())}/og-image.png">
 {head}
-<footer>{about}</footer>
+<footer>{about} <a href="{root}methods/">{t("How it is counted")}</a></footer>
 </body></html>""")
 
 
@@ -312,7 +313,7 @@ def _feed(title, path, rows, page):
                        f'<link href="{_t(link)}"/><updated>{e.event_date or newest:%Y-%m-%dT%H:%M:%SZ}</updated>'
                        f"<summary>{_t(e.title)}</summary></entry>")
     xml = (f'<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom">'
-           f"<title>{_t(title)}</title><id>{_t(base)}/{path}</id><author><name>Pulsemap</name></author>"
+           f"<title>{_t(title)}</title><id>{_t(base)}/{path}</id><author><name>Hire Quake</name></author>"
            f'<link rel="self" href="{_t(base)}/{path}"/><link href="{_t(base)}/{page}"/>'
            f"<updated>{newest:%Y-%m-%dT%H:%M:%SZ}</updated>{''.join(entries)}</feed>")
     # XML 1.0 forbids control characters even when escaped.
@@ -368,6 +369,10 @@ def _offices(db, jobs, notices, since=None, moves=None):
         cut.append(f'{count(_people(o.cuts), "person")}<br><span class="dim">{t("last {day}", day=_day(o.cuts[0].event_date))}</span>' if o.cuts else "")
     if since:
         columns.insert(2, (t("Change since {day}", day=_day(since)), change))
+    ages = [measure([[e] for e in o.ads]) for o in shown]
+    if any(enough(m, FEWEST_IN_CITY) for m in ages):
+        columns.insert(2, (t("Median age, days"), [num(m.median) if enough(m, FEWEST_IN_CITY) else "" for m in ages]))
+    looking = [h for h, _ in columns].index(t("Looking for"))
     if any(cut):
         columns.append((t("Layoffs, two years"), cut))
     notes = [t("A job open in several cities is counted in each.")]
@@ -378,7 +383,26 @@ def _offices(db, jobs, notices, since=None, moves=None):
     if nowhere:
         notes.append(t("Jobs that name no city, only a country, a state or remote work: {n}.", n=num(nowhere)))
     return (f'<h2>{t("By city")}</h2><p class="dim">{" ".join(notes)}</p>'
-            + _table([h for h, _ in columns], list(zip(*(cells for _, cells in columns))), text=(3 if since else 2,)))
+            + _table([h for h, _ in columns], list(zip(*(cells for _, cells in columns))), text=(looking,)))
+
+
+def _ad_ages(db, name, jobs):
+    """How long the ads of a company have been up, with every part of the score."""
+    m = measure(jobs)
+    more = f'<a href="../../methods/">{t("How this is counted")}</a>'
+    if not enough(m):
+        if any(e.source_name in UNDATED for ads in jobs for e in ads):
+            return f'<h2>{t("Age of the ads")}</h2><p class="dim">{t("Not known: its job board does not tell when each ad was published.")} {more}</p>'
+        return ""
+    returned = reposts(db, name).get(name)
+    rate = repost_rate(returned)
+    facts = [(f"{score(m, returned)}/100", t("freshness")), (num(m.median), t("days, median age")),
+             (f"{m.over60 / m.known * 100:.0f}%", t("older than 60 days")), (f"{m.over90 / m.known * 100:.0f}%", t("older than 90 days"))]
+    if rate is not None:
+        facts.append((f"{rate * 100:.0f}%", t("of {n} closed ads came back with the same text", n=num(returned[1]))))
+    note = t("Of {n} jobs. An old ad is not proof of a fake one: some positions are hard to fill, and some are open all year.", n=num(m.known))
+    cells = "".join(f'<div class="fact"><b>{_t(value)}</b>{_t(text)}</div>' for value, text in facts)
+    return f'<h2>{t("Age of the ads")}</h2><div class="facts">{cells}</div><p class="dim">{note} {more}</p>'
 
 
 def _area_name(code, state):
@@ -476,7 +500,7 @@ def company_page(slug: str, db: Session = Depends(get_db)):
     # and a page took 0.7 seconds.
     ads = _newest_first(jobs.with_entities(
         Event.id, Event.job_key, Event.title, Event.source_url, Event.city, Event.region, Event.country, Event.event_date,
-        Event.lat, Event.lon, Event.location_precision))
+        Event.lat, Event.lon, Event.location_precision, Event.source_name))
     by_job = {}
     for e in ads:
         by_job.setdefault(e.job_key or e.id, []).append(e)
@@ -488,7 +512,8 @@ def company_page(slug: str, db: Session = Depends(get_db)):
     moves = {}
     if since:
         rows = rows_since(_real(db).filter(Event.company == name), db, since)
-        moves = compare(rows, since, lambda e: [None, *points(e)])
+        found = movements(rows, since, lambda e: [None, *points(e)])
+        moves = {at: (m.then, m.now) for at, m in found.items()}
         then, now = moves.get(None, (0, 0))
         facts += f'<div class="fact {"red" if now < then else "green"}"><b>{signed(now - then)}</b>{t("jobs since {day}", day=_day(since))}</div>'
     if notices:
@@ -496,11 +521,23 @@ def company_page(slug: str, db: Session = Depends(get_db)):
         if people:
             facts += f'<div class="fact red"><b>{num(people)}</b>{t("people in those notices")}</div>'
     title = t("{company}: hiring and layoffs", company=name)
-    parts = [f"<h1>{_t(title)}</h1>", f'<div class="facts">{facts}</div>',
+    moved = ""
+    if since and None in found:
+        told = [t("Since {day}: {opened} jobs opened, {closed} taken down.", day=_day(since), opened=num(found[None].opened), closed=num(found[None].closed))]
+        week = since_when(db, name, days=7)
+        if week and (week - since).days >= 3:
+            m = movements(rows, week, lambda e: [None])[None]
+            told.append(t("In the last 7 days: {opened} opened, {closed} taken down.", opened=num(m.opened), closed=num(m.closed)))
+        lately = [e for e in notices if e.event_date and e.event_date >= since]
+        if lately:
+            told.append(t("Layoff notices in that time: {n}, people in them: {people}. They are not part of the change.", n=num(len(lately)), people=num(_people(lately))))
+        moved = f'<p class="dim">{" ".join(told)} <a href="../../methods/">{t("How this is counted")}</a></p>'
+    parts = [f"<h1>{_t(title)}</h1>", f'<div class="facts">{facts}</div>', moved,
              f'<p><a class="btn" href="feed.xml">{t("Follow by RSS")}</a>'
              f'<a class="btn" href="../../?company={_t(_query(name))}">{t("See on the map")}</a></p>']
     if open_now:
         parts.append(_offices(db, by_job.values(), notices, since, moves))
+        parts.append(_ad_ages(db, name, list(by_job.values())))
     else:
         parts.append(f'<p class="dim">{t("No open jobs are held here for this company. Its career site may not be among the sources, so this does not mean that it is not hiring.")}</p>')
     if notices:
@@ -531,15 +568,44 @@ def company_feed(slug: str, db: Session = Depends(get_db)):
 
 def page_paths(db):
     """Every page and feed, for the sitemap and the static export."""
-    pages = ["layoffs/", "company/"]
+    pages = ["layoffs/", "company/", "methods/"]
     pages += [f"layoffs/{slug}/" for slug in area_index(db)]
     pages += [f"company/{slug}/" for slug in company_index(db)]
     from .job_pages import job_paths     # it builds on this module
     job_pages, job_feeds = job_paths(db)
-    feeds = [f"{p}feed.xml" for p in pages if p != "company/"] + job_feeds
+    feeds = [f"{p}feed.xml" for p in pages if p not in ("company/", "methods/")] + job_feeds
     pages += job_pages
     spoken = russian_paths(db, build=True)
     return pages + [f"ru/{p}" for p in pages if p in spoken], feeds
+
+
+METHODS = (
+    ("Where the numbers come from", (
+        "Every job is read from the employer's own job board or a public job service, every layoff from an official notice or the European Restructuring Monitor. Each links to its source.",
+        "Not every employer is covered. Nothing is read where a site forbids it, which is why Google, Amazon, Apple and Meta are missing. Almost half of the jobs are in the US. So compare shares and changes, not totals.",
+        "Ads of one company with the same title and skills are one job, in however many cities they appear.")),
+    ("What grew and what shrank", (
+        "Net change = jobs opened minus jobs taken down, over 7 or 30 days. An employer is counted only if it was followed for the whole time with all of its job boards: a newly added source is not growth.",
+        "If a job board does not answer, its jobs are neither open nor closed until it does. Nothing is shown before a week of unbroken collection.",
+        "People in layoff notices are shown next to the change and are not subtracted. A notice covers every line of work, may name another place than the one where people worked, and is filed weeks or months ahead.",
+        "A job that is taken down was filled, cancelled or moved. The source does not say which.")),
+    ("Age of the ads", (
+        "The age is counted from the day the employer published the ad. Workday tells no more than 30 days, SuccessFactors and HRMOS no date at all for older ads. Personio and Breezy give dates that differ from those on their own pages. Employers with more than a fifth of their jobs on these five get no number: the few dates that are known would mislead.",
+        "The dates of 80 random old ads were compared with their pages. On the other job boards 45 pages showed a date, and 44 of them agreed with ours within a day.",
+        "Freshness is 100 minus half of the percentage older than 60 days minus half of the percentage older than 90 days. 100 means that nothing is older than 60 days, 0 that everything is older than 90. The limits are conventions, not findings.",
+        "Once at least 10 ads of an employer were taken down, the score also counts how many came back within 90 days as a new ad with the same text in the same place. It takes off up to half of the score.",
+        "This does not show that a job is fake. Hard searches take long, some jobs are open all year, and jobs that are filled fast are seen less often among the open ones. Half of all tech jobs here have been open for about two months or longer.")),
+    ("What is guessed", (
+        "The kind of work and the seniority are read from the job title. In a check of 300 jobs by hand, about 5% were not tech jobs, 4% had the wrong kind of work and 3% the wrong seniority; the rules were corrected after that.",
+        "Skills are the technologies that the ad names. It may name some that the job does not require.")),
+)
+
+
+@router.get("/methods/")
+def methods(db: Session = Depends(get_db)):
+    title = t("How it is counted")
+    body = "".join(f"<h2>{t(head)}</h2>" + "".join(f"<p>{t(text)}</p>" for text in texts) for head, texts in METHODS)
+    return _page(title, t("Where the numbers come from, what they leave out and how sure they are."), "methods/", f"<h1>{title}</h1>{body}", paths=russian_paths(db))
 
 
 @router.get("/sitemap.xml")

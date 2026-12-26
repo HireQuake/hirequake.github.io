@@ -1,5 +1,5 @@
 /* ============================================================
-   Pulsemap — design tokens
+   Hire Quake — design tokens
    Dark "instrument panel" palette, matching the map itself.
    Colours are semantic (data vs. chrome) so a hue change is a
    one-line edit rather than a find-and-replace.
@@ -322,6 +322,17 @@ button.card-company:hover { text-decoration: underline; }
 .signal-up { color: var(--hiring); }
 .signal-down { color: var(--layoff); }
 .signal-flat { color: var(--text-faint); }
+.signal-row:disabled { cursor: default; background: none; }
+.growth-body { overflow-y: auto; min-height: 0; }
+.growth-body .label { margin-top: 12px; }
+.growth-total { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; }
+.growth-total b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.growth-legend { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-dim); margin-bottom: 10px; }
+.growth-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.growth-legend i:not(:first-child) { margin-left: 8px; }
+.growth-up { background: var(--hiring); }
+.growth-down { background: var(--layoff); }
+.growth-flat { background: #7d8b98; }
 
 
 /* --- bottom: tools, filters, replay ---------------------------------------- */

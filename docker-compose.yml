@@ -64,13 +64,17 @@ services:
     environment:
       <<: *env
       NOMINATIM_FALLBACK: "1"
+      AD_TEXTS: /app/backend/texts/ad_texts.db
     depends_on:
       # Healthy means the migrations are done.
       backend: { condition: service_healthy }
     volumes:
       # Keeps the geocoder's cache, which costs a second per place to rebuild.
       - geocache:/app/backend/data
+      # The texts of the ads, about 500 MB, see backend/app/adtext.py.
+      - adtexts:/app/backend/texts
 
 volumes:
   pgdata:
   geocache:
+  adtexts:

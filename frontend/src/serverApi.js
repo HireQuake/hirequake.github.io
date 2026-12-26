@@ -17,7 +17,7 @@ export const fetchMap = () => get("/map"); // see decode() in dataset.js
 export const fetchOverview = () => get("/overview"); // the first picture, and whether the map is new
 export const fetchLinks = () => get("/links"); // addresses of the ads, {id: url}
 export const fetchSearchPages = () => get("/search-pages");
-export const fetchSignals = () => get("/signals?days=30&min_postings=5&limit=20");
+export const fetchDelta = (days) => get(`/delta?days=${days}`); // where hiring grows
 export const fetchMeta = () => get("/meta");
 export const fetchSourceHealth = () => get("/sources"); // which sources stopped working
 export const fetchCompanies = () => get("/companies?limit=30000"); // totals and page addresses

@@ -82,6 +82,10 @@ export default function FilterPanel({ events, filters: f, onChange, onReset, onC
         <button className={`chip ${f.withSalary ? "chip-on" : ""}`} aria-pressed={f.withSalary} onClick={() => onChange({ withSalary: !f.withSalary })}>
           {t("Salary published")}
         </button>
+        <button className={`chip ${f.noZombies ? "chip-on" : ""}`} aria-pressed={f.noZombies} onClick={() => onChange({ noZombies: !f.noZombies })}
+          title={t("Hides jobs advertised for more than 90 days. An old ad is not proof of a fake one.")}>
+          {t("Hide zombie jobs")}
+        </button>
       </div>
       {group(t("Role"), "roles", Object.fromEntries(Object.entries(ROLES).map(([id, r]) => [id, r.name])), true)}
       <fieldset className="group">

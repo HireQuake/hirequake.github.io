@@ -1,4 +1,4 @@
-# Pulsemap: design notes
+# Hire Quake: design notes
 
 > The log of decisions, and of the bugs that led to them, in the order they were made. Numbers and file lists
 > in the older parts describe the project at that time. For how it works today, see [architecture.md](architecture.md).

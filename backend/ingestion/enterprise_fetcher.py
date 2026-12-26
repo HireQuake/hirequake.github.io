@@ -159,7 +159,7 @@ def run():
         japan_fetcher.SEEN.update(url.split("/")[4] for url, in db.query(Event.source_url).filter(Event.source_name == "hrmos").distinct())
         fields = ("event_date", "city", "lat", "lon", "region", "country", "location_precision", "skills", "workplace")
         japan_fetcher.KNOWN.update((key, dict(zip(fields, values))) for key, *values in db.query(
-            Event.dedupe_key, *(getattr(Event, f) for f in fields)).filter(Event.source_name == "herp"))
+            Event.dedupe_key, *(getattr(Event, f) for f in fields)).filter(Event.source_name == "herp", Event.text_hash.isnot(None)))
         successfactors_fetcher.SEEN.update(url.split("/")[2] for url, in db.query(Event.source_url).filter(
             Event.source_name == "successfactors", Event.source_url.isnot(None)))
         return boards.ingest(db, VENDORS)

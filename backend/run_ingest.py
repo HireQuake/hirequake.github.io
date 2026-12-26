@@ -24,7 +24,7 @@ import argparse
 import os
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ingestion.run_tracker import track_run
 
@@ -84,6 +84,9 @@ def main():
     parser.add_argument("--no-backoff", action="store_true",
                         help="retry failing sources immediately instead of backing off "
                              "(for debugging one source; don't use in the 24/7 loop)")
+    parser.add_argument("--every", type=float, default=0, metavar="HOURS",
+                        help="leave out sources read successfully within this many hours, so that a "
+                             "collection that was cut short goes on where it stopped")
     parser.add_argument("--loop", action="store_true", help="keep running on a schedule instead of exiting after one pass")
     parser.add_argument("--interval", type=int, default=3600, metavar="SECONDS",
                         help="seconds between passes when --loop is set (default 3600 = hourly)")
@@ -98,15 +101,22 @@ def main():
         # GDELT pipeline during earlier live testing.
         parser.error("--interval below 60s is not allowed: these are public APIs, don't hammer them.")
 
+    from app.database import engine
+    from ingestion.one_at_a_time import alone, lock_path
+
     cycle = 0
     while True:
         cycle += 1
         if args.loop:
             print(f"\n===== ingestion cycle {cycle} @ {datetime.utcnow().isoformat(timespec='seconds')}Z =====")
 
-        ran, failed = _run_all(args)
-
-        if not ran and not failed:
+        with alone(lock_path(engine.url)) as free:
+            ran, failed = _run_all(args) if free else ([], [])
+        if not free:
+            print("Another collection is running, so this one does nothing.")
+        elif not ran and not failed and args.skipped:
+            pass        # nothing is due, or everything is backing off
+        elif not ran and not failed:
             print("Nothing ran -- pass --live, --warn, --warn-states, --jobpostings, "
                   "and/or --adzuna, or drop --no-demo.")
             sys.exit(1)
@@ -129,11 +139,27 @@ def main():
             break
 
 
+def _read_within(hours):
+    """The sources that were read successfully in the last so many hours."""
+    if not hours:
+        return set()
+    from app.database import SessionLocal
+    from app.models import IngestionRun
+    with SessionLocal() as db:
+        return {name for (name,) in db.query(IngestionRun.source_name).distinct().filter(
+            IngestionRun.status == "ok", IngestionRun.started_at > datetime.utcnow() - timedelta(hours=hours))}
+
+
 def _run_all(args):
     """One full pass over every pipeline the flags selected."""
     ran, failed, skipped = [], [], []
+    args.skipped = skipped
+    fresh = _read_within(getattr(args, "every", 0))
 
     def attempt(label, fn):
+        if label in fresh:
+            skipped.append(label)
+            return
         # A source that has been failing gets left alone for a while.
         #
         # Without this the loop does the one thing guaranteed to keep a
@@ -169,7 +195,7 @@ def _run_all(args):
         from ingestion import seed_demo_data
         attempt("demo_seed", seed_demo_data.run)
 
-    if args.live:
+    if args.live and "greenhouse" not in fresh:
         from app.database import SessionLocal
         from ingestion import apply_rules
         db = SessionLocal()
@@ -181,6 +207,7 @@ def _run_all(args):
         finally:
             db.close()
 
+    if args.live:
         from ingestion import greenhouse_fetcher
         attempt("greenhouse", greenhouse_fetcher.run)
 
@@ -244,13 +271,16 @@ def _run_all(args):
         db = SessionLocal()
         try:
             print(f"This week's numbers of {remember_skills(db)} skills are kept.")
+            from app.history import remember_offices
+            print(f"{remember_offices(db)} numbers of jobs by employer, place and kind of work changed this week.")
         except Exception as error:      # statistics must not fail a collection
-            print(f"skill numbers failed: {error}")
+            db.rollback()
+            print(f"this week's numbers failed: {error}")
         finally:
             db.close()
 
     if skipped:
-        print(f"\nBacked off this cycle (not failures): {', '.join(skipped)}")
+        print(f"\nNot due yet or backing off (not failures): {', '.join(skipped)}")
 
     return ran, failed
 

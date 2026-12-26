@@ -16,7 +16,7 @@ export const FORMS = {
 
 export const TEXTS = {
   // App
-  "Pulsemap: live map of tech jobs and layoffs": "Pulsemap: живая карта IT-вакансий и сокращений",
+  "Hire Quake: live map of tech jobs and layoffs": "Hire Quake: живая карта IT-вакансий и сокращений",
   "{n} on screen": "На экране: {n}",
   "Could not load the data: {error}": "Не удалось загрузить данные: {error}", ". Is the server running?": ". Сервер запущен?",
   "Sample data. Real jobs appear after the first collection.": "Это пример. Настоящие вакансии появятся после первого сбора.",
@@ -25,7 +25,7 @@ export const TEXTS = {
   "New jobs and layoffs in Telegram": "Новые вакансии и сокращения в Telegram",
   "All of these jobs on one page, with an RSS feed of new ones": "Все эти вакансии на одной странице и RSS с новыми",
   "List & RSS": "Списком и RSS", Tools: "Инструменты", List: "Список", Filters: "Фильтры", Replay: "Повтор", Stats: "Цифры",
-  Velocity: "Динамика", Layoffs: "Сокращения", About: "О карте", "3D": "3D",
+  Layoffs: "Сокращения", About: "О карте", "3D": "3D",
   "Every current event, whatever the filters": "Все текущие записи, без учёта фильтров",
   "Everything within the date and confidence filters": "Всё, что проходит по дате и достоверности",
   "По-русски": "In English",
@@ -74,10 +74,24 @@ export const TEXTS = {
   "{n} d": "{n} дн.", median: "медиана", "last 7 days": "за 7 дней", "over 90 days": "старше 90 дней",
   "An old ad is not proof of a fake one: some positions stay open all year.": "Старое объявление не обязательно пустое: бывают места, открытые круглый год.",
   "New per week, whole world": "Новых за неделю, весь мир", hiring: "вакансий", layoff: "сокращений",
-  "Hiring velocity": "Динамика найма", "Loading…": "Загружаю…", "Not enough history yet.": "Истории пока мало.",
-  "Tracking for {n} d: velocity needs at least two collections a day or more apart.": "Наблюдение идёт {n} дн.: нужны хотя бы два сбора с разницей в день.",
-  "No companies moved enough to report.": "Заметных изменений ни у одной компании нет.", "open postings, last {n} d": "открытые объявления за {n} дн.",
-  "{before} → {after} open postings": "{before} → {after} открытых объявлений",
+  "Loading…": "Загружаю…", "Not enough history yet.": "Истории пока мало.",
+  // Growth
+  Growth: "Рост", "Where hiring grows": "Где растёт найм", "{n} days": "{n} дн.",
+  "{opened} opened, {closed} taken down": "открыто {opened}, снято {closed}",
+  "Not known yet. A change is counted only after a week of unbroken collection, so it will be here from {day}.":
+    "Пока неизвестно. Изменение считается только после недели непрерывного сбора, поэтому появится с {day}.",
+  "Jobs since {day}, only at the {n} employers followed all that time. The filters do not apply here.":
+    "Вакансии с {day}, только у работодателей, за которыми мы следим всё это время ({n}). Фильтры здесь не действуют.",
+  shrinking: "сокращается", "little change": "почти без изменений", growing: "растёт",
+  "Layoff notices in that time: {n}, people in them: {people}. They are not part of the change.":
+    "Уведомлений о сокращениях за это время: {n}, людей в них: {people}. В изменение они не входят.",
+  "Kinds of work": "Направления", "Cities that grow most": "Города с наибольшим ростом", "Cities that shrink most": "Города с наибольшим спадом",
+  "Employers that grow most": "Работодатели с наибольшим ростом", "Employers that shrink most": "Работодатели с наибольшим спадом",
+  "How it is counted": "Как это считается", "{net} jobs: {opened} opened, {closed} taken down": "{net} вакансий: открыто {opened}, снято {closed}",
+  "People in layoff notices: {n}": "Людей в уведомлениях о сокращениях: {n}",
+  "Hide zombie jobs": "Скрыть «зомби»-вакансии",
+  "Hides jobs advertised for more than 90 days. An old ad is not proof of a fake one.":
+    "Скрывает вакансии, открытые больше 90 дней. Старое объявление не доказывает, что оно пустое.",
   // Replay
   "Pause replay": "Остановить", "Play replay": "Запустить", "Time position": "Момент времени", "Back to live": "Вернуться к текущему", Live: "Сейчас",
   "{days}, by posting date · open jobs only": "{days}, по дате публикации · только открытые",
@@ -98,7 +112,7 @@ export const TEXTS = {
   "open job": "вакансия", "Only the area is known; the circle is at its centre.": "Известна только область, круг стоит в её центре.",
   "{places} close together. Click to zoom in.": "{places}. Нажмите, чтобы приблизить.", "around {place}": "{place} и рядом",
   // About
-  "About Pulsemap": "О карте Pulsemap",
+  "About Hire Quake": "О карте Hire Quake",
   "Taken from the employer or the state: the company's own job board (Greenhouse, Ashby, Workday and others), the public job services of Sweden and Czechia, and the notices that employers in the US (WARN) and Quebec must file before a mass layoff.":
     "Взято у работодателя или государства: сайт вакансий самой компании (Greenhouse, Ashby, Workday и другие), государственные службы занятости Швеции и Чехии и уведомления, которые работодатели США (WARN) и Квебека обязаны подавать перед массовым сокращением.",
   "Read by someone in between: large job cuts in the EU and Norway collected from the press by Eurofound, an EU agency, and jobs from company career pages or the Adzuna aggregator.":

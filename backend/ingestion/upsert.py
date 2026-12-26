@@ -23,9 +23,10 @@ newly inserted", so existing callers, printed output and the
 """
 from datetime import datetime, timezone
 
+from app import adtext
 from app.canonical import known_as
 from app.jobkey import key_of
-from app.models import Event
+from app.models import AdText, Event
 
 
 _DETAILS = ("workplace", "salary_min", "salary_max", "salary_currency", "salary_period", "detailed_at", "skills")
@@ -98,6 +99,18 @@ def upsert_events(db, events, seen_at=None):
     pending = set()
 
     events = [_storable(ev) for ev in events]
+    # The text is not a column: only its fingerprint is, see app/adtext.py.
+    texts, new_texts = {}, []
+
+    def note_text(row, text):
+        if text is None:
+            return
+        key = adtext.fingerprint(text)
+        if key and key != row.text_hash:
+            texts[key] = text
+            new_texts.append((row, key, row.text_hash is None))
+        row.text_hash = key
+
     # Looked up together: one query per row took minutes at 100,000 postings.
     keys = [ev["dedupe_key"] for ev in events if ev.get("dedupe_key")]
     stored = {}
@@ -106,6 +119,7 @@ def upsert_events(db, events, seen_at=None):
 
     for ev in events:
         key = ev.get("dedupe_key")
+        text = ev.pop("text", None)
 
         if key and key in pending:
             # Identical on every identifying field to a row already staged in
@@ -119,6 +133,7 @@ def upsert_events(db, events, seen_at=None):
         if existing:
             existing.last_seen_at = seen_at
             _refresh_location(existing, ev)
+            note_text(existing, text)
             for field in _DETAILS:
                 if ev.get(field) is not None:
                     setattr(existing, field, ev[field])
@@ -150,6 +165,7 @@ def upsert_events(db, events, seen_at=None):
             row.last_seen_at = seen_at
         if row.kind == "hiring":
             row.job_key = key_of(row)
+        note_text(row, text)
         db.add(row)
         if key:
             pending.add(key)
@@ -157,4 +173,9 @@ def upsert_events(db, events, seen_at=None):
 
     # So that the next call finds them: the application's sessions do not flush by themselves.
     db.flush()
+    for row, key, first in new_texts:
+        if first or not db.get(AdText, (row.id, key)):      # an ad can return to an earlier text
+            db.add(AdText(event_id=row.id, text_hash=key, first_seen_at=seen_at))
+    db.flush()
+    adtext.keep(texts, seen_at)
     return inserted, touched

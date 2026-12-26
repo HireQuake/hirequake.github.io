@@ -26,6 +26,8 @@ from ingestion.tech_roles import is_tech  # noqa: E402
     ("Kraków", "PL", None, "city"), ("München", "DE", None, "city"), ("Bengaluru, in", "IN", None, "city"),
     ("Almaty, KZ", "KZ", None, "city"), ("TLV", "IL", None, "city"), ("Singapore, sg", "SG", None, "city"),
     ("Warszawa, Masovian Voivodeship, Poland", "PL", None, "city"), ("London, Royaume-Uni", "GB", None, "city"),
+    ("Monterrey, NL", "MX", None, "city"), ("Recife, PE", "BR", None, "city"), ("NL - Boxmeer", "NL", None, "country"),
+    ("Lima, PE", "PE", None, "city"), ("Clarenville, NL, Canada", "CA", "NL", "state"),
     ("NL - Amsterdam", "NL", None, "city"), ("Taipei City", "TW", None, "city"), ("San Francisco Bay Area", "US", "CA", "city"),
     # Several places: the first city.
     ("Remote, US; Seattle, WA", "US", "WA", "city"), ("Doha, Qatar; London, UK", "QA", None, "city"),

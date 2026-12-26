@@ -76,7 +76,7 @@ def _write_pages(client, out):
     """Layoff, state and company pages with their feeds (routers/pages.py)."""
     # Remove what an earlier run wrote, or a company that left the data
     # would keep its page in a local folder.
-    for folder in ("layoffs", "company", "jobs", "market", "ru"):
+    for folder in ("layoffs", "company", "jobs", "market", "methods", "ru"):
         shutil.rmtree(out / folder, ignore_errors=True)
     db = SessionLocal()
     try:
@@ -120,7 +120,8 @@ def export(client, out, pages_out=None):
         "stats": get("/api/stats"),
         "countries": get("/api/stats/by-country", limit=25),
         "quality": get("/api/quality"),
-        "signals": get("/api/signals", days=30, min_postings=5, limit=20),
+        "delta-7": get("/api/delta", days=7),
+        "delta-30": get("/api/delta", days=30),
         "meta": get("/api/meta"),
         "sources": get("/api/sources"),
         "trends": {

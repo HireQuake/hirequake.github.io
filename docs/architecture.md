@@ -18,6 +18,7 @@ ostinato.io/
 ├── tools/                build the offline lists of places
 ├── .github/workflows/    ci.yml: tests; live.yml: collect and publish without a server
 ├── start.py              everything on one computer, without Docker
+├── collector.py          collects in the background, also while the map is closed
 └── docker-compose.yml    everything with PostgreSQL
 ```
 
@@ -54,6 +55,7 @@ sequenceDiagram
 | `upsert.py` | inserts new events, refreshes known ones |
 | `close_stale.py` | closes ads that disappeared, unless the source looks broken |
 | `backoff.py`, `run_tracker.py` | waiting after failures; a record of every run |
+| `one_at_a_time.py` | keeps two collections from writing to one database |
 | `apply_rules.py` | applies improved rules to what is already stored |
 
 ## The rules: `backend/app`
@@ -66,7 +68,10 @@ sequenceDiagram
 | `jobkey.py` | which ads are the same job |
 | `live.py` | which events count as current |
 | `offices.py` | what a company looks for in each city |
-| `changes.py` | what grew and what shrank |
+| `changes.py` | what grew and what shrank: jobs opened and taken down, only at employers followed all that time |
+| `standing.py` | how long ads have been up, which come back with the same text, and the score made of both |
+| `adtext.py` | which texts are the same, and where they are kept |
+| `history.py` | the weekly record of open jobs by employer, place, kind of work and level |
 
 ## Serving and showing
 
@@ -74,13 +79,17 @@ sequenceDiagram
 
 The map loads a small overview first (`/api/overview`), then all jobs in a columnar form (`/api/map`). In the browser, `dataset.js` filters and counts, `mapLayers.js` draws, and `api.js` hides whether the data comes from a server or from files.
 
-## Three tables
+## The tables
 
 | Table | One row is |
 |---|---|
 | `events` | a job ad or a layoff notice, with `first_seen_at`, `last_seen_at`, `closed_at`, a `confidence` and a link to its source |
 | `ingestion_runs` | one run of one source, successful or not |
 | `skill_weeks` | how many jobs named a skill in a week |
+| `ad_texts` | a text that an ad had: its fingerprint and the day it was first seen |
+| `office_weeks` | the open jobs of an employer in one place, by kind of work and level; a new row only when the number changed |
+
+The texts themselves are in a file of their own (`AD_TEXTS`, by default `backend/ad_texts.db`), compressed, once each, without e-mail addresses and telephone numbers. They belong to the employers: the database without them may be published, that file may not.
 
 There is no table of daily totals. The three times of an ad are enough to work out how many jobs were open on any past day:
 

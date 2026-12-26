@@ -14,6 +14,10 @@ from app.places import resolve_office
     ("Taichung---Fab-16-Taiwan", None, "TW", "city"),
     ("US-CA-Remote", "CA", "US", "state"),
     ("SGP-Robinson Road SO", None, "SG", "city"),
+    # Something else first, and the city right behind its country or state.
+    ("Basic-Fit HQ NL Tilburg", None, "NL", "city"),
+    ("Client Site - USA - CA - Richmond - 6045 Giant Road", "CA", "US", "city"),
+    ("Summerside, PE, Canada", "PE", "CA", "state"),
 ])
 def test_offices(text, region, country, precision):
     place = resolve_office(text)

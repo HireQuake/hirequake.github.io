@@ -4,6 +4,8 @@ Run the whole product on this computer, without Docker:
     python start.py                the map at http://localhost:8000, new data every 6 hours
     python start.py --no-collect   only the map, with the data already stored
 
+To collect also while it is closed, see collector.py.
+
 Updates the database schema, builds the map if its source changed, then runs
 the server and the collector together. Ctrl+C stops both.
 """
@@ -64,9 +66,9 @@ def main():
     running = [server]
     if not args.no_collect:
         running.append(subprocess.Popen(
-            [sys.executable, "run_ingest.py", "--loop", "--interval", "21600", "--no-demo", "--live", "--ats", "--workday", "--warn-states",
+            [sys.executable, "run_ingest.py", "--loop", "--interval", "21600", "--every", "5", "--no-demo", "--live", "--ats", "--workday", "--warn-states",
              "--europe", "--national", "--jobpostings"], cwd=BACKEND, env=env))
-    print(f"\n  Pulsemap: http://localhost:{args.port}   (Ctrl+C to stop)\n", flush=True)
+    print(f"\n  Hire Quake: http://localhost:{args.port}   (Ctrl+C to stop)\n", flush=True)
     if not args.no_browser:
         threading.Timer(2, webbrowser.open, [f"http://localhost:{args.port}"]).start()
     try:

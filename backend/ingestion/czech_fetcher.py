@@ -106,6 +106,7 @@ def parse(item, towns):
         "event_date": datetime.fromisoformat(item["datumVlozeni"][:19]), "source_name": SOURCE,
         "source_url": AD.format(id=item["portalId"]), "confidence": "high", "raw_snippet": None,
         "skills": extract(title, text),
+        # Not its "text": it often names the contact person with a telephone number.
         "dedupe_key": hashlib.sha256(f"{SOURCE}:{item['portalId']}".encode()).hexdigest(),
         **(salary(low, high or low, "CZK", "month") if monthly and low else {}),
     }

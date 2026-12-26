@@ -8,6 +8,7 @@ import { USUAL_AGE } from "./urlState.js";
 import { LEVELS, ROLES, WORKPLACES } from "./roles.js";
 
 const DAY = 86_400_000;
+const ZOMBIE_DAYS = 90; // as VERY_OLD in backend/app/standing.py
 const CONFIDENCE = { demo: 0, low: 0, medium: 1, high: 2 };
 
 const APPROXIMATE = new Set(["county", "state", "country"]);
@@ -87,6 +88,7 @@ export function filterEvents(events, f, now = Date.now()) {
     (!f.workplaces.length || f.workplaces.includes(e.workplace)) &&
     // Every chosen skill, not any: a second one narrows the search.
     f.skills.every((s) => e.skills.includes(s)) &&
+    (!f.noZombies || !(e.t < now - ZOMBIE_DAYS * DAY)) && // an unknown date (NaN) stays
     (!f.withSalary || e.salary_min !== null);
   return events.filter((e) =>
     (e.kind === "hiring" ? f.showHiring && jobFits(e) : f.showLayoffs) &&
@@ -100,7 +102,7 @@ export function filterEvents(events, f, now = Date.now()) {
 
 /** The filters as the server names a page for them, see job_pages.py; null when no page can match. */
 export function pageKey(f) {
-  const plain = !f.levels.length && !f.withSalary && !f.minConfidence && !f.since && f.showHiring;
+  const plain = !f.levels.length && !f.withSalary && !f.noZombies && !f.minConfidence && !f.since && f.showHiring;
   if (!plain || f.skills.length + f.roles.length > 1 || f.workplaces.some((w) => w !== "remote")) return null;
   const key = [f.skills[0], f.roles[0], f.workplaces[0], f.country].map((v) => v || "").join("|");
   return key === "|||" ? null : key;
@@ -108,7 +110,7 @@ export function pageKey(f) {
 
 export function activeFilters(f, usualAge) {
   return f.roles.length + f.levels.length + f.workplaces.length + f.skills.length + [
-    f.withSalary, f.country, f.minConfidence, f.days !== usualAge, !f.showHiring, !f.showLayoffs,
+    f.withSalary, f.noZombies, f.country, f.minConfidence, f.days !== usualAge, !f.showHiring, !f.showLayoffs,
   ].filter(Boolean).length;
 }
 

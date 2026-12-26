@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from ..changes import SHORTEST_DAYS, SETTLE, companies_followed, compare, followed, rows_since, signed, since_when
+from ..changes import companies_followed, movements, ready_from, rows_since, signed, since_when
 from ..database import get_db
 from ..live import OLD_DAYS, is_live
 from ..models import Event, SkillWeek
@@ -32,6 +32,7 @@ from ..offices import CUTS_DAYS, city_name, near, points, recent, role_counts
 from ..pagetext import city, country, num, russian, t
 from ..places import country_name
 from ..roles import LEVEL_NAMES, classify
+from ..standing import FEWEST, UNDATED, measure
 from .pages import FEED_ITEMS, LEVEL_TEXT, ROLE_PAGES, _notice_table, _people, _roles_cell, _table, _day, _feed, _link, _notices, _page, _place, _places, _t, company_slugs, russian_paths
 
 router = APIRouter(include_in_schema=False)
@@ -95,7 +96,7 @@ class Board:
                 self.pages[what, where] = list_
 
     def _moves(self, db):
-        """What was open then and now at the employers followed since then: {group: (then, now)}, see changes.py."""
+        """What was open then and now at the employers followed since then: {group: its movement}, see changes.py."""
         since = since_when(db)
         if not since:
             return None, 0, {}
@@ -109,7 +110,7 @@ class Board:
             for at in points(e):
                 yield "where", self.city_at.get(at)
         rows = [e for e in rows_since(db.query(*COLUMNS), db, since) if e.company in known]
-        return since, len({e.company for e in rows}), compare(rows, since, groups)
+        return since, len({e.company for e in rows}), movements(rows, since, groups)
 
     @staticmethod
     def _job(ads):
@@ -351,8 +352,9 @@ def _jobs_page(db, what, where):
     facts = [(num(len(jobs)), t("open jobs"), "green"), (num(len(companies)), t("company" if len(companies) == 1 else "companies"), "green"),
              (num(fresh), t("posted in the last 7 days"), "green")]
     if what == "tech" and b.since and ("where", where) in b.moves:
-        then, now = b.moves["where", where]
-        facts.append((signed(now - then), t("jobs since {day}, at the {n} companies followed all that time", day=_day(b.since), n=num(b.followed)), "red" if now < then else "green"))
+        m = b.moves["where", where]
+        facts.append((signed(m.now - m.then), t("jobs since {day}, at the {n} companies followed all that time: {opened} opened, {closed} taken down",
+                                                day=_day(b.since), n=num(b.followed), opened=num(m.opened), closed=num(m.closed)), "red" if m.now < m.then else "green"))
     if len(pays) >= ENOUGH_PAY:
         facts.append((f"${median(pays) / 1000:,.0f}K", t("median of {n} published US salaries", n=num(len(pays))), "green"))
     summary, cuts = _summary(db, b, where, jobs, root) if what == "tech" and where else ("", None)
@@ -516,10 +518,51 @@ def market(db: Session = Depends(get_db)):
 <h2>{t("Best paid skills")}</h2><p class="dim">{t("Median of published US yearly salaries, skills with 100 or more of them. A skill does not cause the salary: some are simply named in senior jobs.")}</p>
 {_table([t("Skill"), t("Median"), t("Salaries")], [[subject(skill_slug(s), s), f"${m / 1000:,.0f}K", num(n)] for m, s, n in best])}
 <h2>{t("Kinds of work")}</h2>{_table([t("Work"), t("Open jobs"), t("Median US salary")], roles)}
+{_ages(db, subject)}{_juniors(b, subject)}
 <h2>{t("Countries")}</h2><p class="dim">{t("Remote: the share among jobs that state where the work is done.")}</p>{_table([t("Country"), t("Open jobs"), t("Remote")], countries)}
 {f"<h2>{t('Hiring and cutting at once')}</h2><p class='dim'>{t('Companies with open tech jobs and a layoff notice in the last six months. Matched by name.')}</p>"
  + _table([t("Company"), t("Open jobs"), t("Notices"), t("People"), t("Last notice")], both[:40]) if both else ""}"""
     return _page(title, t("{n} open tech jobs by skill, country and city, straight from company job boards.", n=num(len(b.jobs))), "market/", body, paths=russian_paths(db))
+
+
+def _ages(db, subject):
+    """How long the open jobs have been advertised, by kind of work."""
+    jobs = {}
+    for e in db.query(Event.id, Event.job_key, Event.title, Event.event_date, Event.source_name).filter(
+            Event.kind == "hiring", Event.confidence != "demo", Event.event_date.isnot(None), Event.source_name.notin_(UNDATED), is_live(db)):
+        jobs.setdefault(e.job_key or e.id, []).append(e)
+    of_role = {}
+    for ads in jobs.values():
+        of_role.setdefault(classify(ads[0].title)[0], []).append(ads)
+    rows = []
+    for role, name in [("", t("All jobs")), *((r, subject(*ROLE_PAGES[r])) for r in ROLE_PAGES)]:
+        m = measure(list(jobs.values()) if not role else of_role.get(role, []))
+        if m.known >= FEWEST:
+            rows.append([name, num(m.known), num(m.median), f"{m.over60 / m.known * 100:.0f}%", f"{m.over90 / m.known * 100:.0f}%"])
+    if not rows:
+        return ""
+    rows[1:] = sorted(rows[1:], key=lambda r: -int(r[3][:-1]))
+    note = t("Open jobs whose job board tells when they were published. An old ad is not proof of a fake one.")
+    return (f'<h2>{t("How long jobs have been open")}</h2><p class="dim">{note} <a href="../methods/">{t("How this is counted")}</a></p>'
+            + _table([t("Work"), t("Jobs with a date"), t("Median age, days"), t("Over 60 days"), t("Over 90 days")], rows))
+
+
+def _juniors(b, subject):
+    """The share of jobs for beginners, by kind of work."""
+    levels = {}
+    for j in b.jobs:
+        levels.setdefault(j.role, Counter())[classify(j.title)[1]] += 1
+    rows = []
+    for role, c in levels.items():
+        n = sum(c.values())
+        if role in ROLE_PAGES and n >= ENOUGH_THEN:
+            low, high = c["intern"] + c["junior"], c["senior"] + c["staff"] + c["lead"]
+            rows.append((low / n, [subject(*ROLE_PAGES[role]), num(n), f"{low / n * 100:.1f}%", f"{high / n * 100:.1f}%", f"{c['mid'] / n * 100:.1f}%"]))
+    if not rows:
+        return ""
+    note = t("Read from the job title. Most titles name no level, so compare the kinds of work with each other. The change month by month is being collected.")
+    return (f'<h2>{t("Jobs for beginners")}</h2><p class="dim">{note}</p>'
+            + _table([t("Work"), t("Open jobs"), t("Intern and junior"), t("Senior and above"), t("Level not named")], [r for _, r in sorted(rows, key=lambda r: -r[0])]))
 
 
 ENOUGH_THEN = 100       # jobs then, for a change to mean something
@@ -528,12 +571,11 @@ ENOUGH_THEN = 100       # jobs then, for a change to mean something
 def _changed(db, b, subject, spot):
     """What grew and what shrank, at the same employers."""
     if not b.since:
-        start = followed(db)[0]
-        ready = start + SETTLE + timedelta(days=SHORTEST_DAYS) if start else None
+        ready = ready_from(db)
         return f'<p class="dim">{t("What grows and what shrinks will be shown from {day}, after a week of unbroken collection.", day=_day(ready))}</p>' if ready else ""
 
     def table(name, kind, cell):
-        found = [(now / then - 1, cell(g[1]), then, now) for g, (then, now) in b.moves.items() if g[0] == kind and g[1] and then >= ENOUGH_THEN and cell(g[1])]
+        found = [(m.now / m.then - 1, cell(g[1]), m.then, m.now) for g, m in b.moves.items() if g[0] == kind and g[1] and m.then >= ENOUGH_THEN and cell(g[1])]
         found.sort(key=lambda r: (-r[0], r[1]))
         shown = found if len(found) <= 20 else found[:10] + found[-10:]
         return _table([t(name), t("Then"), t("Now"), t("Change")], [[c, num(then), num(now), f"{r * 100:+.1f}%"] for r, c, then, now in shown]) if shown else ""

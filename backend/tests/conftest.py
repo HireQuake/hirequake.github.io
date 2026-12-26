@@ -10,6 +10,7 @@ import tempfile
 
 _handle, _path = tempfile.mkstemp(prefix="jobmap-tests-", suffix=".db")
 os.close(_handle)
+os.environ["AD_TEXTS"] = "off"
 os.environ["DATABASE_URL"] = "sqlite:///" + _path.replace("\\", "/")
 
 from app import models  # noqa: E402,F401

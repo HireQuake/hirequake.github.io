@@ -25,6 +25,9 @@ permissions:
 
 env:
   DATABASE_URL: sqlite:///./jobmap.db
+  # The database is published on the `data` branch. The texts of the ads belong to the employers
+  # and are not: here only their fingerprints are kept, see backend/app/adtext.py.
+  AD_TEXTS: "off"
 
 jobs:
   # Off until the repository variable LIVE is "on" (Settings > Secrets and

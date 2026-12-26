@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AboutPanel from "./AboutPanel.jsx";
 import {
-  buildExportUrl, fetchCompanies, fetchCompanyTimeline, fetchLinks, fetchMap, fetchMeta, fetchOverview, fetchSearchPages, fetchSignals, fetchSourceHealth, IS_STATIC,
+  buildExportUrl, fetchCompanies, fetchCompanyTimeline, fetchLinks, fetchMap, fetchMeta, fetchOverview, fetchDelta, fetchSearchPages, fetchSourceHealth, IS_STATIC,
 } from "./api.js";
 import { CompanyCard, EventCard, PlaceCard } from "./Cards.jsx";
 import {
@@ -13,12 +13,13 @@ import FilterPanel from "./FilterPanel.jsx";
 import { countryName, plural } from "./format.js";
 import { dotClass, healthLabel, healthTitle } from "./health.js";
 import { changeLanguage, inLanguage, LANG, t, wordFor } from "./i18n.js";
+import GrowthPanel from "./GrowthPanel.jsx";
 import { Glyph } from "./Icon.jsx";
 import MapView from "./MapView.jsx";
+import { nearestSpot } from "./place.js";
 import { followLink } from "./telegram.js";
 import { LEVELS, roleName, WORKPLACES } from "./roles.js";
 import SearchBox from "./SearchBox.jsx";
-import SignalsPanel from "./SignalsPanel.jsx";
 import StatsPanel from "./StatsPanel.jsx";
 import TimeScrubber from "./TimeScrubber.jsx";
 import { ANY_AGE, readUrlState, USUAL_AGE, writeUrlState } from "./urlState.js";
@@ -36,7 +37,7 @@ const REPLAY_SPAN = 365 * 86_400_000;
 const CALM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 document.documentElement.lang = LANG;
-document.title = t("Pulsemap: live map of tech jobs and layoffs");
+document.title = t("Hire Quake: live map of tech jobs and layoffs");
 
 const TOOLS = {
   list: "M4 6h16M4 12h16M4 18h10",
@@ -44,7 +45,7 @@ const TOOLS = {
   replay: "M7 5l12 7-12 7z",
   stats: "M5 20v-7M12 20V4M19 20v-11",
   columns: "M5 20v-8h4v8M10 20V5h4v15M15 20v-11h4v11M3 20h18",
-  velocity: "M3 17l6-6 4 4 8-9M15 6h6v6",
+  growth: "M3 17l6-6 4 4 8-9M15 6h6v6",
   layoffs: "M12 4v14M6 12l6 6 6-6",
   csv: "M12 4v11M7 11l5 5 5-5M5 20h14",
   about: "M12 11v6M12 7v.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
@@ -75,12 +76,13 @@ export default function App() {
 
   // The list covers half of a phone, so there it opens on request.
   const [dock, setDock] = useState(window.innerWidth > 760 ? "live" : null);
-  const [panel, setPanel] = useState(null); // filters | stats | velocity | about
+  const [panel, setPanel] = useState(null); // filters | stats | growth | about
   const [trail, setTrail] = useState([]);   // opened cards, the last one is shown
   const [focus, setFocus] = useState(null);
   const [hovered, setHovered] = useState(null);
   const [pingIndex, setPingIndex] = useState(0);
-  const [signals, setSignals] = useState(null);
+  const [growthDays, setGrowthDays] = useState(30);
+  const [growth, setGrowth] = useState({}); // days -> answer
   const [timeline, setTimeline] = useState(null);
   const [links, setLinks] = useState({ byId: {}, at: null }); // at: the download of the map they belong to
   const [scrubT, setScrubT] = useState(null); // null is live, a number the moment being replayed
@@ -221,7 +223,7 @@ export default function App() {
 
   // --- the ring that walks through the latest events -------------------------
 
-  const pinging = dock === "live" && !card && !replaying && !CALM;
+  const pinging = dock === "live" && !card && !replaying && !CALM && panel !== "growth";
   useEffect(() => {
     if (!pinging) return undefined;
     const timer = setInterval(() => setPingIndex((i) => i + 1), PING_MS);
@@ -240,8 +242,10 @@ export default function App() {
   }, [filters, viewport, card, loaded]);
 
   useEffect(() => {
-    if (panel === "velocity" && !signals) fetchSignals().then(setSignals).catch((e) => setError(e.message));
-  }, [panel, signals]);
+    if (panel !== "growth" || growth[growthDays]) return;
+    fetchDelta(growthDays).then((data) => setGrowth((g) => ({ ...g, [growthDays]: data }))).catch((e) => setError(e.message));
+  }, [panel, growth, growthDays]);
+  const growthShown = panel === "growth" && !card && growth[growthDays]?.all ? growth[growthDays].cities : null;
 
   const toggleSave = (event) => setSaved((jobs) => {
     const next = toggleSaved(jobs, event, links.byId[event.id]);
@@ -295,6 +299,7 @@ export default function App() {
         arrivals={arrivals}
         replaying={replaying}
         columns={columns}
+        growth={growthShown}
         initialView={INITIAL.initialView}
         onSelectEvent={selectEvent}
         onSelectPlace={selectPlace}
@@ -302,7 +307,7 @@ export default function App() {
       />
 
       <header className="topbar">
-        <span className="brand"><i className="brand-mark" />Pulsemap</span>
+        <span className="brand"><i className="brand-mark" />Hire Quake</span>
         <SearchBox
           index={index}
           events={events}
@@ -396,8 +401,19 @@ export default function App() {
         {panel === "stats" && !card && (
           <StatsPanel inView={drawnInView} onClose={() => setPanel(null)} onRole={(role) => setFilters((f) => ({ ...f, roles: [role] }))} onSkill={addSkill} />
         )}
-        {panel === "velocity" && !card && (
-          <SignalsPanel data={signals} loading={!signals} onClose={() => setPanel(null)} onSelectCompany={selectCompany} />
+        {panel === "growth" && !card && (
+          <GrowthPanel
+            data={growth[growthDays]}
+            days={growthDays}
+            onDays={setGrowthDays}
+            onClose={() => setPanel(null)}
+            onSelectCompany={selectCompany}
+            onSelectCity={(city) => {
+              const spot = nearestSpot(spots, city);
+              if (spot) selectPlace(spot);
+              fly([city], 9.5, true);
+            }}
+          />
         )}
         {card?.type === "event" && (
           <EventCard
@@ -466,7 +482,7 @@ export default function App() {
           }, replaying, { disabled: !range })}
           {tool("columns", t("3D"), () => setColumns((on) => !on), columns)}
           {tool("stats", t("Stats"), () => togglePanel("stats"), panel === "stats" && !card)}
-          {tool("velocity", t("Velocity"), () => togglePanel("velocity"), panel === "velocity" && !card)}
+          {tool("growth", t("Growth"), () => togglePanel("growth"), panel === "growth" && !card)}
           <a className="tool tool-wide" href={`${inLanguage()}layoffs/`}><Glyph path={TOOLS.layoffs} />{t("Layoffs")}</a>
           <a
             className="tool tool-wide"

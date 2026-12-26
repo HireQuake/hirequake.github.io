@@ -109,10 +109,10 @@ def parse_sber(job):
         return None
     region, town = job.get("region") or "", job.get("city") or ""
     low, high = job.get("salary_min"), job.get("salary_max")
-    text = " ".join(filter(None, (job.get(k) for k in ("introduction", "duties", "requirements", "conditions"))))
+    text = plain_text(" ".join(filter(None, (job.get(k) for k in ("introduction", "duties", "requirements", "conditions")))))
     return _event(CAREER_SITE, "Sber", job["internalId"], title, re.sub(r"^г\.? ", "", town) or None,
                   f"https://rabota.sber.ru/search/vacancy-{job['internalId']}/", _day(job.get("publicationDate")),
-                  country=None if _NOT_RUSSIA.search(region) else "RU", skills=extract(title, text),
+                  country=None if _NOT_RUSSIA.search(region) else "RU", skills=extract(title, text), text=text,
                   **(salary(low or high, high or low, "RUB", "month") if low or high else {}))
 
 
@@ -135,10 +135,10 @@ VK = "https://team.vk.company/career/api/v2/vacancies/?limit=50&offset={}"
 
 def parse_vk(job, page):
     published = re.search(r'itemprop="datePosted" content="([\d-]+)"', page)
-    text = page.partition('itemprop="description"')[2].partition("</section>")[0][:30000]
+    text = plain_text(page.partition('itemprop="description"')[2].partition("</section>")[0][:30000])
     return _event(CAREER_SITE, "VK", job["id"], job["title"].strip(), (job.get("town") or {}).get("name"),
                   f"https://team.vk.company/vacancy/{job['id']}/", _day(published and published[1]),
-                  skills=extract(job["title"], plain_text(text)),
+                  skills=extract(job["title"], text), text=text or None,
                   workplace="remote" if job.get("remote") else russian_workplace(job.get("work_format")))
 
 
@@ -367,8 +367,9 @@ def parse_jobsearch(page, url, now=None):
         if until and until < (now or datetime.utcnow()):
             return None
         address = (job.get("jobLocation") or {}).get("address") or {}
+        text = plain_text(job.get("description") or "")
         return _event("jobsearch_az", company, None, title, address.get("addressLocality"), url, _day(job.get("datePosted")), country="AZ",
-                      skills=extract(title, plain_text(job.get("description") or "")))
+                      skills=extract(title, text), text=text)
     return None
 
 

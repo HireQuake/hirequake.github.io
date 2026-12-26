@@ -26,7 +26,7 @@ console.log("PASS: a translation has the same places to fill in");
 
 // Words between tags or in a label that no t() went over.
 const bare = code.flatMap(([file, text]) => [...text.matchAll(/(?:>|aria-label="|title="|placeholder=")\s*([A-Z][a-z]+[^<>{}"=();]*)(?=<|")/g)]
-  .map((m) => `${file}: ${m[1].trim()}`)).filter((x) => !/: (Pulsemap|Telegram)$/.test(x));
+  .map((m) => `${file}: ${m[1].trim()}`)).filter((x) => !/: (Hire Quake|Telegram)$/.test(x));
 assert.deepEqual(bare, []);
 console.log("PASS: nothing on the screen is left in English");
 

@@ -3,6 +3,9 @@ __pycache__/
 .venv/
 *.db
 *.db-journal
+*.db.lock
+backend/logs/
+backend/backups/
 *.db.backup-*
 node_modules/
 dist/

@@ -112,10 +112,57 @@ export function buildColumns(spots, zoom) {
   return collection(features);
 }
 
-/** Columns instead of bubbles, or back. */
-export function showColumns(map, on) {
-  for (const id of ["bubbles", "bubble-counts"]) map.setLayoutProperty(id, "visibility", on ? "none" : "visible");
-  map.setLayoutProperty("columns", "visibility", on ? "visible" : "none");
+const DRAWN = {
+  places: ["bubbles", "bubble-counts", "areas", "area-counts", "icons"],
+  columns: ["columns", "areas", "area-counts", "icons"],
+  growth: ["growth", "growth-counts"],
+};
+
+/** What the map draws: bubbles ("places"), "columns", or the change of hiring ("growth"). */
+export function showMode(map, mode) {
+  for (const id of new Set(Object.values(DRAWN).flat())) map.setLayoutProperty(id, "visibility", DRAWN[mode].includes(id) ? "visible" : "none");
+}
+
+// --- growth -----------------------------------------------------------------
+
+const FEW = 3;          // jobs: a smaller change is chance
+const FLAT = 0.02;      // of the jobs: so is a smaller share
+
+/** The cities of /api/delta. The change of a cluster is the sum of its cities. */
+export const buildGrowth = (cities) => collection(cities.map((c, index) =>
+  point([c.lon, c.lat], { index, then: c.then, net: c.net, opened: c.opened, closed: c.closed })));
+
+const THEN = ["get", "then"];
+const NET = ["get", "net"];
+const LITTLE = ["<", ["abs", NET], ["max", FEW, ["*", FLAT, THEN]]];
+const growthRadius = (scale) => ["interpolate", ["linear"], ["sqrt", ["max", THEN, ["+", THEN, NET]]],
+  2, 5 * scale, 10, 11 * scale, 40, 20 * scale, 140, 34 * scale];
+export const NO_CHANGE = "#7d8b98";
+
+function addGrowth(map) {
+  map.addSource("growth", {
+    type: "geojson", data: collection([]), cluster: true, clusterRadius: 30, clusterMaxZoom: 9,
+    clusterProperties: Object.fromEntries(["then", "net", "opened", "closed"].map((k) => [k, ["+", ["get", k]]])),
+  });
+  map.addLayer({
+    id: "growth", type: "circle", source: "growth", layout: { visibility: "none" },
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, growthRadius(0.85), 8, growthRadius(1.3)],
+      "circle-color": ["case", LITTLE, NO_CHANGE, [">", NET, 0], HIRING, LAYOFF],
+      "circle-opacity": ["case", LITTLE, 0.45, 0.82],
+      "circle-stroke-color": BG, "circle-stroke-width": 1,
+    },
+  });
+  map.addLayer({
+    id: "growth-counts", type: "symbol", source: "growth",
+    filter: [">=", ["max", THEN, ["+", THEN, NET]], 60],
+    layout: {
+      visibility: "none",
+      "text-field": ["concat", ["case", [">", NET, 0], "+", ["<", NET, 0], "\u2212", ""], ["to-string", ["abs", NET]]],
+      "text-font": ["Noto Sans Bold"], "text-size": 11, "symbol-sort-key": ["-", 0, THEN],
+    },
+    paint: { "text-color": BG },
+  });
 }
 
 // Jobs decide the size and the number of a bubble; layoffs do where there are
@@ -160,6 +207,7 @@ export function addDataLayers(map, below) {
   map.addSource("columns", { type: "geojson", data: empty });
 
   addNight(map, below);
+  addGrowth(map);
 
   // Known only to a country, state or district: hollow, so it does not look
   // like something is happening at that very point.

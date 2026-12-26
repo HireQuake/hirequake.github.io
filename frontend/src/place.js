@@ -53,3 +53,14 @@ export function spotName(events) {
   const [best] = [...uses].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length);
   return best?.[0] || placeName(events[0]) || t("Here");
 }
+
+/** The bubble of a city whose coordinates come rounded, as in /api/delta. */
+export function nearestSpot(spots, { lat, lon }) {
+  let best = null;
+  let least = 0.03; // degrees, about 3 km
+  for (const s of spots) {
+    const away = Math.max(Math.abs(s.lat - lat), Math.abs(s.lon - lon));
+    if (!s.approximate && away < least) [best, least] = [s, away];
+  }
+  return best;
+}

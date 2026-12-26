@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { plural, salaryText } from "./format.js";
-import { t } from "./i18n.js";
+import { plural, salaryText, signed } from "./format.js";
+import { num, t } from "./i18n.js";
 import {
-  addDataLayers, BG, buildColumns, buildIcons, buildPlaces, covers, HIRING, ICONS_FROM, LAYOFF, NIGHT_EDGE, roomAround, showColumns, SWARM_ZOOM,
+  addDataLayers, BG, buildColumns, buildGrowth, buildIcons, buildPlaces, covers, HIRING, ICONS_FROM, LAYOFF, NIGHT_EDGE, roomAround, showMode, SWARM_ZOOM,
 } from "./mapLayers.js";
 import { bestView, darkness, globeZoom, horizonCos, sunAt } from "./globe.js";
-import { groupByCompany, placeName, spotName } from "./place.js";
+import { groupByCompany, nearestSpot, placeName, spotName } from "./place.js";
 import { iconPath, ROLES } from "./roles.js";
 
 // Free vector tiles without a key (openfreemap.org). MapLibre adds the
@@ -135,6 +135,12 @@ function spotTip(spot) {
   ];
 }
 
+const growthTip = (name, r) => [
+  line("tip-company", name),
+  line("tip-sub", t("{net} jobs: {opened} opened, {closed} taken down", { net: signed(r.net), opened: num(r.opened), closed: num(r.closed) })),
+  r.people_in_notices > 0 && line("tip-sub", t("People in layoff notices: {n}", { n: num(r.people_in_notices) })),
+];
+
 const ARRIVAL_GAP = 160; // ms between two new jobs lighting up
 
 const countTip = ({ jobs, layoffs }) =>
@@ -143,7 +149,7 @@ const countTip = ({ jobs, layoffs }) =>
 const GLOBE_UNTIL = 8; // closer than this the horizon is far outside the screen
 
 export default function MapView({
-  events, spots, positions, now, focus, selected, ping, arrivals, replaying, columns, initialView, onSelectEvent, onSelectPlace, onViewportChange,
+  events, spots, positions, now, focus, selected, ping, arrivals, replaying, columns, growth, initialView, onSelectEvent, onSelectPlace, onViewportChange,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -152,7 +158,7 @@ export default function MapView({
 
   // The map's handlers are registered once; they read the latest props here.
   const latest = useRef({});
-  latest.current = { columns, events, spots, positions, now, onSelectEvent, onSelectPlace, onViewportChange };
+  latest.current = { columns, growth, events, spots, positions, now, onSelectEvent, onSelectPlace, onViewportChange };
 
   // Icons exist only for the part of the world on the screen and around it.
   const iconsIn = useRef(null);
@@ -246,7 +252,7 @@ export default function MapView({
       addDataLayers(map, map.getStyle().layers.find((l) => l.type === "symbol")?.id);
       readyRef.current = true;
 
-      const layers = ["icons", "columns", "bubbles", "areas"]; // the first hit wins
+      const layers = ["growth", "icons", "columns", "bubbles", "areas"]; // the first hit wins
       const hit = (at) => {
         const found = map.queryRenderedFeatures(at, { layers });
         return layers.map((id) => found.find((f) => f.layer.id === id)).find(Boolean);
@@ -257,6 +263,9 @@ export default function MapView({
         map.getCanvas().style.cursor = f ? "pointer" : "";
         if (!f) {
           tooltipRef.current.style.display = "none";
+        } else if (f.layer.id === "growth") {
+          const city = !f.properties.cluster && latest.current.growth?.[f.properties.index];
+          showTip(e.point, growthTip(city ? city.name : plural(f.properties.point_count, "place"), city || f.properties));
         } else if (f.layer.id === "icons") {
           const event = find(f.properties.id);
           if (event) showTip(e.point, eventTip(event));
@@ -276,7 +285,11 @@ export default function MapView({
       map.on("click", (e) => {
         const f = hit(e.point);
         if (!f) return;
-        if (f.layer.id === "icons") {
+        if (f.layer.id === "growth" && !f.properties.cluster) {
+          const city = latest.current.growth?.[f.properties.index];
+          const spot = city && nearestSpot(latest.current.spots, city);
+          if (spot) latest.current.onSelectPlace(spot);
+        } else if (f.layer.id === "icons") {
           const event = find(f.properties.id);
           if (event) latest.current.onSelectEvent(event);
         } else if (f.layer.id === "columns" && f.properties.places > 1) {
@@ -284,7 +297,7 @@ export default function MapView({
           if (spot) map.easeTo({ center: [spot.lon, spot.lat], zoom: Math.min(map.getZoom() + 2, SWARM_ZOOM + 0.6) });
         } else if (f.properties.cluster) {
           // A promise since MapLibre 4; a callback is ignored without a word.
-          map.getSource("cities").getClusterExpansionZoom(f.properties.cluster_id)
+          map.getSource(f.layer.id === "growth" ? "growth" : "cities").getClusterExpansionZoom(f.properties.cluster_id)
             .then((zoom) => map.easeTo({ center: f.geometry.coordinates, zoom: Math.min(zoom + 0.3, SWARM_ZOOM + 0.6) }))
             .catch(() => {}); // the data changed after the click
         } else {
@@ -315,7 +328,6 @@ export default function MapView({
     const map = mapRef.current;
     whenReady(() => {
       map.getSource("columns").setData(buildColumns(columns ? spots : [], map.getZoom()));
-      showColumns(map, columns);
       if (tilted.current === columns) return;
       tilted.current = columns;
       map.dragRotate[columns ? "enable" : "disable"]();
@@ -324,6 +336,15 @@ export default function MapView({
       map.easeTo({ pitch: columns ? tilt(map) : 0, bearing: 0, duration: 900 });
     });
   }, [spots, columns]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    whenReady(() => {
+      map.getSource("growth").setData(buildGrowth(growth || []));
+      showMode(map, growth ? "growth" : columns ? "columns" : "places");
+      tooltipRef.current.style.display = "none";
+    });
+  }, [growth, columns]);
 
   // Night moves by a quarter of a degree a minute. A replay is about other days.
   useEffect(() => {

@@ -130,14 +130,14 @@ def herp_titles(page, slug):
 
 
 def read_herp(page):
-    """(date, place wording, place, skills, workplace) of an ad."""
+    """(date, place wording, place, skills, workplace, text) of an ad."""
     ad = json.loads(re.search(r'<script[^>]*ld\+json[^>]*>(.*?)</script>', page, re.S)[1])
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html.unescape(ad.get("description") or "")))
     # The part about the workplace; an address elsewhere can be of a customer.
     at = text.find("勤務地")
     city, place = _where(text[at:at + 400] if at >= 0 else "", ad.get("title") or "")
     remote = "remote" if re.search(r"フルリモート(?!不可)", text) else None
-    return _parse_date(ad.get("datePosted")), city, place, extract(ad.get("title") or "", text), remote
+    return _parse_date(ad.get("datePosted")), city, place, extract(ad.get("title") or "", text), remote, text
 
 
 def fetch_herp(slug):
@@ -145,8 +145,8 @@ def fetch_herp(slug):
     for address, title in herp_titles(boards.get(f"{HERP}/v1/{slug}").text, slug).items():
         key = _dedupe_key("herp", address)
         if key not in KNOWN:
-            date, city, place, skills, workplace = read_herp(boards.get(HERP + address).text)
-            KNOWN[key] = {"event_date": date, "city": city, **place, "skills": skills, "workplace": workplace}
+            date, city, place, skills, workplace, text = read_herp(boards.get(HERP + address).text)
+            KNOWN[key] = {"event_date": date, "city": city, **place, "skills": skills, "workplace": workplace, "text": text}
         out.append({"kind": "hiring", "company": boards.display_name("herp", slug), "title": title[:300], "source_name": "herp",
                     "source_url": HERP + address, "confidence": "high", "raw_snippet": KNOWN[key]["city"], "dedupe_key": key, **KNOWN[key]})
     return out

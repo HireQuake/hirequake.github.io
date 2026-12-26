@@ -53,6 +53,8 @@ class Event(Base):
     skills = Column(String(600), nullable=True)
     # The same for every ad of one job, see app/jobkey.py.
     job_key = Column(String(16), nullable=True, index=True)
+    # Fingerprint of the ad's text, see adtext.py. NULL: never read; "": too short to tell ads apart.
+    text_hash = Column(String(16), nullable=True, index=True)
 
     event_date = Column(DateTime, nullable=True, index=True)
     ingested_at = Column(DateTime, default=datetime.utcnow)
@@ -102,6 +104,29 @@ class SkillWeek(Base):
 
     week = Column(Date, primary_key=True)               # its Monday
     skill = Column(String(60), primary_key=True)        # "" is all jobs whose text was read
+    jobs = Column(Integer, nullable=False)
+
+
+class AdText(Base):
+    """One row for each text an ad has had, from the day it was first seen. The text itself is kept apart, see adtext.py."""
+    __tablename__ = "ad_texts"
+    __table_args__ = {"sqlite_with_rowid": False}
+
+    event_id = Column(Integer, primary_key=True, autoincrement=False)
+    text_hash = Column(String(16), primary_key=True)
+    first_seen_at = Column(DateTime, nullable=False)
+
+
+class OfficeWeek(Base):
+    """Jobs of one kind at one employer in one place, written in the weeks in which the number changed, see history.py."""
+    __tablename__ = "office_weeks"
+    __table_args__ = {"sqlite_with_rowid": False}
+
+    company = Column(String(200), primary_key=True)
+    place = Column(String(60), primary_key=True)        # "48.137,11.575,DE", "US/CA" or "US"
+    role = Column(String(16), primary_key=True)
+    level = Column(String(16), primary_key=True)
+    week = Column(Date, primary_key=True)               # its Monday
     jobs = Column(Integer, nullable=False)
 
 

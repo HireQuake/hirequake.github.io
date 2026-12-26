@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
-import { addDataLayers, buildColumns, buildIcons, buildPlaces, covers, roomAround, showColumns, SWARM_ZOOM } from "../src/mapLayers.js";
+import { addDataLayers, buildColumns, buildGrowth, buildIcons, buildPlaces, covers, NO_CHANGE, roomAround, showMode, SWARM_ZOOM } from "../src/mapLayers.js";
 import { groupSpots, swarm } from "../src/dataset.js";
 
 const style = {
@@ -62,7 +62,18 @@ console.log("PASS: every event is either an icon or counted in an area");
 
   const seen = {};
   const switchMap = { setLayoutProperty: (id, _, value) => { assert.ok(layer(id)); seen[id] = value; } };
-  showColumns(switchMap, true);
-  assert.deepEqual(seen, { bubbles: "none", "bubble-counts": "none", columns: "visible" });
+  const shown = (mode) => { showMode(switchMap, mode); return Object.keys(seen).filter((id) => seen[id] === "visible").sort(); };
+  assert.deepEqual(shown("columns"), ["area-counts", "areas", "columns", "icons"]);
+  assert.deepEqual(shown("growth"), ["growth", "growth-counts"]);
+  assert.deepEqual(shown("places"), ["area-counts", "areas", "bubble-counts", "bubbles", "icons"]);
   console.log("PASS: columns add up their places, layoffs on top");
+}
+
+{
+  const { expression } = await import("@maplibre/maplibre-gl-style-spec");
+  const made = expression.createExpression(layer("growth").paint["circle-color"]);
+  assert.equal(made.result, "success");
+  const color = (then, net) => made.value.evaluate({ zoom: 3 }, buildGrowth([{ lat: 1, lon: 1, then, net, opened: 0, closed: 0 }]).features[0]);
+  assert.deepEqual([color(10, 5), color(10, -5), color(10, 2), color(1000, 15), color(0, 6)], ["#2ecc71", "#ff5c4d", NO_CHANGE, NO_CHANGE, "#2ecc71"]);
+  console.log("PASS: growth is green, shrinking red, and a small change neither");
 }

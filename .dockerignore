@@ -6,6 +6,9 @@
 **/pytest-cache-files-*
 **/*.db
 **/*.db-journal
+**/*.db.lock
+backend/logs
+backend/backups
 **/*.db.backup-*
 **/.env
 frontend/dist

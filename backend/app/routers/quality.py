@@ -24,11 +24,10 @@ Both are computed from the lifecycle timestamps -- which is only possible
 at all because the schema now records disappearance. Before that, every
 posting looked equally fresh forever.
 
-Deliberately *not* implemented: a "ghost job score". Collapsing these into
-one authoritative-looking number would be exactly the kind of false
-precision this project avoids elsewhere (see the confidence tiers). The
-thresholds below are conventions, not findings, and they're labelled as
-such in the response.
+No score here. The one on the company pages (app/standing.py) is called
+freshness, is always shown with its parts, and says nothing about whether a
+job is real. The thresholds below are conventions, not findings, and they're
+labelled as such in the response.
 """
 from datetime import datetime, timedelta
 

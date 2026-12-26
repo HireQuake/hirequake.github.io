@@ -77,6 +77,7 @@ def fetch_greenhouse(slug: str, detailed=frozenset()):
         place = geo_report.locate(location_name)
         if not place:
             continue
+        text = plain_text(job.get("content")) if read else None
         out.append({
             "kind": "hiring",
             "company": _display_name(slug),
@@ -93,7 +94,8 @@ def fetch_greenhouse(slug: str, detailed=frozenset()):
             "workplace": _workplace_field(job) or workplace(location_name),
             "detailed_at": datetime.utcnow() if read else None,
             "dedupe_key": _dedupe_key("greenhouse", str(job.get("id"))),
-            "skills": extract(job.get("title"), plain_text(job.get("content"))) if read else None,
+            "skills": extract(job.get("title"), text) if read else None,
+            "text": text if read else None,
             **(greenhouse_salary(job.get("content")) if read else {}),
         })
     return out
@@ -110,6 +112,7 @@ def fetch_lever(slug: str):
         place = geo_report.locate(location_name, job.get("country"))
         if not place:
             continue
+        parts = [job.get("descriptionPlain"), *(plain_text(part.get("content")) for part in job.get("lists") or []), job.get("additionalPlain")]
         out.append({
             "kind": "hiring",
             "company": _display_name(slug, "lever"),
@@ -123,8 +126,8 @@ def fetch_lever(slug: str):
             "raw_snippet": location_name,
             "workplace": workplace(job.get("workplaceType") or location_name),
             "dedupe_key": _dedupe_key("lever", str(job.get("id"))),
-            "skills": extract(title, job.get("descriptionPlain"), job.get("additionalPlain"),
-                              *(plain_text(part.get("content")) for part in job.get("lists") or [])),
+            "skills": extract(title, *parts),
+            "text": "\n".join(filter(None, parts)),
             **lever_salary(job.get("salaryRange")),
         })
     return out
@@ -150,7 +153,7 @@ def run():
     db = SessionLocal()
     try:
         detailed = {key for (key,) in db.query(Event.dedupe_key).filter(
-            Event.source_name == "greenhouse", Event.detailed_at.isnot(None), Event.skills.isnot(None))}
+            Event.source_name == "greenhouse", Event.detailed_at.isnot(None), Event.skills.isnot(None), Event.text_hash.isnot(None))}
         # returned so run_tracker/run_ingest can record real counts, not just print them
         return boards.ingest(db, [
             ("greenhouse", GREENHOUSE_COMPANIES, lambda slug: fetch_greenhouse(slug, detailed)),

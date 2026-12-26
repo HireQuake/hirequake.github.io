@@ -15,13 +15,16 @@ from statistics import median
 from sqlalchemy import func
 
 from .geocode import US_STATE_NAMES
+from .live import is_live
 from .models import Event, IngestionRun
 from .offices import offices, points, recent, near, role_counts
-from .changes import compare, rows_since, since_when
+from .changes import movements, rows_since, since_when
 from .places import country_code, country_name, resolve
 from .roles import LEVEL_NAMES, classify
+from .routers.growth import growth
 from .routers.job_pages import ENOUGH_PAY, board, skill_slug
 from .routers.pages import ROLE_PAGES, STATE_NAMES, _notices, _people, _place, company_slugs, site_url
+from .standing import measure, reposts, summary
 
 MOST = 50               # rows in one answer
 ROLES = {role: name for role, (_, name) in ROLE_PAGES.items()}
@@ -140,6 +143,18 @@ def _change(then, now, since, **more):
     return {"since": since.date().isoformat(), "open_jobs_then": then, "open_jobs_now": now, "change": now - then, **more}
 
 
+def _ages(db, names):
+    """Of every open job, also those advertised for more than six months, which the other numbers leave out."""
+    jobs = {}
+    for e in db.query(Event.id, Event.job_key, Event.event_date, Event.source_name).filter(
+            Event.kind == "hiring", Event.confidence != "demo", Event.company.in_(names), is_live(db)):
+        jobs.setdefault(e.job_key or e.id, []).append(e)
+    returned = [n for c in names if (n := reposts(db, c).get(c))]
+    return {**summary(measure(list(jobs.values())), tuple(map(sum, zip(*returned))) or None),
+            "note": "An old ad is not proof of a fake one, so do not call these ghost jobs. Null: too few jobs, or the job board does not tell their dates. "
+                    "freshness_score is 100 when no ad is older than 60 days and 0 when all are older than 90."}
+
+
 # --- the answers -----------------------------------------------------------------
 
 def company_overview(db, company, limit=15):
@@ -150,13 +165,16 @@ def company_overview(db, company, limit=15):
     cities, nowhere = offices([j.ads for j in jobs], notices)
     slugs = company_slugs(db)
     main = Counter(j.company for j in jobs).most_common(1)[0][0] if jobs else sorted(names)[0]
-    since, moves = since_when(db, main), {}
+    since, moves, flow = since_when(db, main), {}, None
     if since:
-        moves = compare(rows_since(db.query(Event).filter(Event.company.in_(names)), db, since), since, lambda e: [None, *points(e)])
+        found = movements(rows_since(db.query(Event).filter(Event.company.in_(names)), db, since).all(), since, lambda e: [None, *points(e)])
+        moves = {at: (m.then, m.now) for at, m in found.items()}
+        flow = found.get(None)
     return _answer(
         db, layoffs=True, page=f"company/{slugs[main]}/" if main in slugs else None, company=main, names_counted=sorted(names)[:20],
         similar_names_not_counted=similar, open_jobs=len(jobs),
-        change=_change(*moves.get(None, (0, 0)), since) if since else None, remote_jobs=sum(j.remote for j in jobs),
+        change=_change(*moves.get(None, (0, 0)), since, **({"opened": flow.opened, "closed": flow.closed} if flow else {})) if since else None,
+        age_of_the_ads=_ages(db, names), remote_jobs=sum(j.remote for j in jobs),
         roles=_roles(role_counts(j.title for j in jobs)),
         cities=[{"city": _short(o.name or _place(o.ads[0])), "country": country_name(o.at[2]), "open_jobs": o.jobs, "roles": _roles(o.roles[:4]),
                  "people_in_layoff_notices_two_years": _people(o.cuts),
@@ -180,7 +198,7 @@ def city_overview(db, city, country=None, limit=15):
     slug = b.city_at.get(at)
     return _answer(
         db, layoffs=True, page=f"jobs/tech/{slug}/" if ("tech", slug) in b.pages else None, city=name, country=country_name(at[2]),
-        change=_change(*b.moves["where", slug], b.since, employers_compared=b.followed) if ("where", slug) in b.moves else None,
+        change=_change(m.then, m.now, b.since, opened=m.opened, closed=m.closed, employers_compared=b.followed) if (m := b.moves.get(("where", slug))) else None,
         open_jobs=len(jobs), companies_hiring=len(by_company), us_salaries=_pay(jobs), roles=_roles(role_counts(j.title for j in jobs)),
         top_companies=[{"company": _short(c), "open_jobs": len(titles), "roles": _roles(role_counts(titles)[:3])} for c, titles in top],
         top_skills=_top(Counter(s for j in jobs for s in j.skills), 12, "skill"), layoffs_two_years=_cuts(cuts))
@@ -236,6 +254,26 @@ def job_market(db, limit=15, **wanted):
         remote_jobs=sum(j.remote for j in jobs), us_salaries=_pay(jobs), roles=_roles(role_counts(j.title for j in jobs)),
         top_companies=_top(Counter(j.company for j in jobs), limit, "company"),
         top_skills=_top(Counter(s for j in jobs for s in j.skills), limit, "skill"), countries=where[False], cities=where[True])
+
+
+def hiring_change(db, period="month", country=None, limit=15):
+    code = _country(country)
+    found = growth(db, 7 if period == "week" else 30)
+    if not found["since"]:
+        raise Unknown("Not known yet: a change is counted only after a week of unbroken collection"
+                      + (f", which will be on {found['ready_from']}." if found["ready_from"] else "."))
+    whole = next((c for c in found["countries"] if c["country"] == code), None) if code else found["all"]
+    if code and not whole:
+        raise Unknown(f"Too few jobs in {country_name(code)} to tell a change.")
+    plain = lambda r: {k: v for k, v in r.items() if k not in ("lat", "lon", "page")}  # noqa: E731
+    cities = [plain(c) for c in found["cities"] if not code or c["country"] == code]
+    moved = sorted(cities, key=lambda c: -c["net"])
+    more = {"countries": [plain(c) for c in found["countries"][:limit]], "roles": found["roles"], "companies_growing": [plain(c) for c in found["growing"][:limit]],
+            "companies_shrinking": [plain(c) for c in found["shrinking"][:limit]], "layoffs_in_that_time": found["layoffs"]} if not code else {}
+    return _answer(db, layoffs=True, page="market/", since=found["since"], employers_compared=found["employers"], total=plain(whole), **more,
+                   cities_growing=[c for c in moved if c["net"] > 0][:limit], cities_shrinking=[c for c in moved[::-1] if c["net"] < 0][:limit],
+                   note="net = opened - closed, only at employers followed for the whole time. A closed job was filled, cancelled or moved. "
+                        "People in layoff notices are not part of net.")
 
 
 def search_layoffs(db, company=None, city=None, country=None, state=None, days=365, limit=20):

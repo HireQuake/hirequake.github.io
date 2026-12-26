@@ -1,6 +1,6 @@
 <div align="center">
 
-# Hire Quake. 
+# Hire Quake
 
 **The tech job market on one map: who is hiring, who is cutting, and where.**
 
@@ -16,7 +16,7 @@
 
 </div>
 
-News says "AI replaces everyone" and "tech is hiring again" in the same week. Ostinato counts instead. It reads the job boards of the employers themselves and official layoff registers, removes the copies, remembers when each job appeared and disappeared, and puts all of it on a map.
+News says "AI replaces everyone" and "tech is hiring again" in the same week. Hire Quake counts instead. It reads the job boards of the employers themselves and official layoff registers, removes the copies, remembers when each job appeared and disappeared, and puts all of it on a map.
 
 | Open jobs | Companies | Countries and territories | Layoff notices |
 |:---:|:---:|:---:|:---:|
@@ -51,7 +51,8 @@ Zoomed in, every job is an icon for its kind of work, and layoffs are red. The i
 - **English and Russian**, by the browser's language or by hand. The search understands both.
 - **Pages for a search**: `/jobs/remote-python/germany/`, `/jobs/go/berlin/`, wherever there are enough open jobs, and `/market/` with the most wanted and best paid skills, remote work by country, and companies that hire and cut at once.
 - **New jobs and layoffs in Telegram**, once a bot is set up (see [DEPLOY.md](DEPLOY.md)): send it "remote python germany", "nvidia", "junior data berlin" or "layoffs california", or press the button on the card of a company or a city.
-- **What has changed**: how many jobs a company, a city, a country or a kind of work gained or lost in up to 30 days, counted only at employers followed all that time. Shown once there is a week of unbroken collection.
+- **Growth**: the map in green, red and grey for places that gained, lost or kept their jobs in 7 or 30 days, with the kinds of work, cities and employers that moved most. Counted only at employers followed all that time, and shown once there is a week of unbroken collection.
+- **How old the ads are**: median age and the share older than 60 and 90 days for a company and its cities, with a score that is never shown without its parts, and a filter that hides jobs open for more than 90 days. `/methods/` says how it is counted and what is not known.
 - **Pages in Russian** under `/ru/`: every skill, country and city, the market, layoffs, and companies that are large or hire in Russian-speaking countries. The other company pages are in English only, because GitHub Pages allows 1 GB.
 - **What a company looks for in each city, and whom it cut there.** `/company/nvidia…/` has a table of its cities with the jobs by kind of work and seniority, next to the layoff notices of the last two years from the same city. `/jobs/tech/munich/` turns it round: who hires in the city, for what, and who was let go. The cards on the map show the same.
 - **Answers for Claude and ChatGPT.** `/mcp` is a read-only [MCP](https://modelcontextprotocol.io) server without accounts. An assistant that is connected to it can count: "what is NVIDIA looking for in Tel Aviv?", "who cut jobs in California this month?". Every answer comes with the date of the data, what is not covered and links to the sources. [How to connect it](DEPLOY.md#claude-and-chatgpt-mcp).
@@ -85,6 +86,14 @@ Open http://localhost:8000. No keys or accounts are needed.
 cd backend && alembic upgrade head && python -m ingestion.seed_demo_data && cd ..
 python start.py --no-collect
 ```
+
+To keep collecting while the map is closed, let the computer do it in the background:
+
+```bash
+python collector.py install    # every 12 hours; "status" shows what was read, "remove" stops it
+```
+
+It looks once an hour which sources are due, so a collection cut short by sleep or a restart goes on where it stopped. On Windows this is a scheduled task, elsewhere it prints a line for cron.
 
 To put it online, free on GitHub Pages or on a server, see [DEPLOY.md](DEPLOY.md).
 
@@ -170,6 +179,7 @@ More in [docs/architecture.md](docs/architecture.md); the reasons behind each de
 | `/api/links` | the addresses of those ads |
 | `/api/events` | events as GeoJSON, filtered by type, date, country, confidence |
 | `/api/events/export` | the same selection as CSV |
+| `/api/delta?days=7` | jobs opened and taken down in the last 7 to 30 days, by kind of work, country, city and employer |
 | `/api/trends` | hiring and layoffs over time |
 | `/api/companies/{company}/timeline` | history of one company |
 | `/api/quality` | how long postings stay open |
@@ -185,35 +195,35 @@ Interactive documentation is at `/docs` of a running server.
 
 ## Roadmap
 
-**Layer 1, the map (this repository today).** The interface is called Pulsemap.
+**Layer 1, the map.** Done, and growing with every new source.
 
 **Layer 2, the analysis.** The idea is to answer one question with counts instead of headlines: *is AI really replacing people, or is the news just noisy?* Four modules on top of the same data; the original idea is in [docs/vision-ru.md](docs/vision-ru.md) (in Russian).
 
 | Module | Question | Already there | Missing |
 |---|---|---|---|
-| 1. Net hiring delta | Where is hiring really growing? | Jobs gained and lost by company, city and kind of work; layoff notices with headcount | Layoffs in the same number; the map coloured by it |
-| 2. Ghost job index | Which ads are not real openings? | Age of ads and reopened ads (`/api/quality`) | Reposts under a new number; a score |
-| 3. Hub shift | Do jobs move to cheaper cities? | Jobs and layoffs by company, city and kind of work | Comparison over time; flows on the map |
-| 4. Task drift and AI exposure | How do the jobs themselves change? | Skills counted weekly; seniority of each job | Ad texts are not stored yet; the comparison itself |
+| 1. Net hiring delta | Where is hiring really growing? | Jobs opened and taken down by company, city and kind of work, the map coloured by it, layoffs next to it | Layoffs in the same number |
+| 2. Ghost job index | Which ads are not real openings? | Age of ads by company and city, a score with its parts, a filter on the map, a repost check by text | Enough closed ads for the repost rate; dates of Workday ads |
+| 3. Hub shift | Do jobs move to cheaper cities? | A weekly record by company, city, kind of work and level, since December 2026 | Months of it; flows on the map |
+| 4. Task drift and AI exposure | How do the jobs themselves change? | Skills counted weekly; the share of junior jobs by kind of work; ad texts, since December 2026 | Months of texts; the comparison itself |
 
 ### The plan
 
 The order follows one rule: **history cannot be bought back, only collected.** So what has to be stored goes first, the cheap modules come next, and the ones that need months of history come last.
 
-**Step 0. Start collecting what the later modules need.** Nothing is shown to users yet.
+**Step 0. Start collecting what the later modules need.** *Done, except for Workday.* Nothing is shown to users yet.
 - Store the text of every ad, once per change: a new table keyed by job and text hash, with the date it was first seen. Only a changed text adds a row.
 - Make the repost check independent of the title: hash the description, so a job that is closed and opened again under a new number is still the same job.
 - Keep a weekly snapshot of open jobs per company, city, kind of work and seniority, so that "what was open on that day" is a lookup instead of a rebuild.
 - Estimate the storage first. The texts stay in the database and out of the static GitHub Pages export, which is limited to 1 GB.
 - Workday ads are the gap: their text is not read today. Decide whether to read it, within what `robots.txt` and the terms allow.
 
-**Step 1. Net hiring delta.** Needs no new data.
+**Step 1. Net hiring delta.** *Done.* The first numbers appear after a week of unbroken collection. Needs no new data.
 - `Net delta = opened - closed - confirmed layoffs` for each company, city and kind of work, over 7 and 30 days.
 - Count only employers followed the whole period, as `/api/changes` already does, so a new source is not a hiring boom.
 - Add `/api/delta`, colour the map by it (green growing, red shrinking, grey flat) and add a short line on every company and city page.
 - A layoff notice is placed where the notice says, which is not always where the jobs were. Show it as a separate number next to the delta before folding it in.
 
-**Step 2. Ghost job index.** Needs step 0 for reposts; age and stale share can start at once.
+**Step 2. Ghost job index.** *Done for the age of ads;* the repost rate is shown for a company once 10 of its ads were taken down. Needs step 0 for reposts; age and stale share can start at once.
 - Three numbers per company and per office: median age of ads, share of ads older than 60 and 90 days, and repost rate.
 - A score from 0 to 100 with its parts shown, never the score alone. A "Hide zombie jobs" filter on the map.
 - Below a minimum number of ads, show "not enough data" instead of a score.
@@ -224,7 +234,7 @@ The order follows one rule: **history cannot be bought back, only collected.** S
 - Report it as "consistent with moving jobs", not as proof: the same company can open roles in a new city for many reasons.
 
 **Step 4. Task drift and AI exposure.** Needs step 0 and a few months of texts.
-- *Junior squeeze*: the share of junior and intern jobs against middle and senior, by kind of work, month by month. This can start as soon as step 1 is done, because seniority is already stored.
+- *Junior squeeze*: the share of junior and intern jobs against middle and senior, by kind of work, month by month. *Started:* `/market/` shows the share today, and its history is being collected.
 - *Task drift*: each month, compare the texts of the same job at the same company; list the skills and duties that disappeared and those that appeared. An LLM reads the texts. Its output is checked by hand on a sample first, the way the 300-job check was done for roles.
 - *AI exposure against reality*: join a published measure of how exposed each occupation is to the actual change in open jobs. The finding worth reporting is a role that is highly exposed and still growing.
 
@@ -244,7 +254,7 @@ cd backend && python -m pytest tests/ -q
 cd frontend && npm test
 ```
 
-700 backend tests, none of which needs the internet. CI also applies the migrations, rolls them back and checks that they match the models.
+727 backend tests, none of which needs the internet. CI also applies the migrations, rolls them back and checks that they match the models.
 
 ## Limitations
 
@@ -252,6 +262,7 @@ cd frontend && npm test
 - Layoffs cover all industries, not only tech: the EU, Norway, Quebec and some US states. Elsewhere there is no open register, so an empty country means no data.
 - European cases are press announcements of 100+ jobs; smaller cuts are missing.
 - Two different openings with the same company, title and skills count as one job. An ad that itself lists several cities is shown in the first.
+- The age of an ad is not known for Workday (it stops at 30 days), SuccessFactors, HRMOS, Personio and Breezy, so employers there have no age score. An old ad is not proof of a fake one.
 - Skills are the technologies an ad names, which are not always required. Workday ads have only those in the title, if any, because their text is not read.
 - Role and level are guessed from the job title. In a check of 300 random jobs by hand, about 5% were not tech jobs, 4% had the wrong role and 3% the wrong level; the rules were corrected after it. Salary and workplace are stored only when the employer published them.
 - Around a city, icons are arranged so that each can be seen. They are not office addresses.

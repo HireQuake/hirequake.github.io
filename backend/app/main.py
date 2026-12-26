@@ -14,7 +14,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from .database import Base, engine, check_schema_is_current, SCHEMA_HELP
 from .limiter import limiter
 from . import mcp_server
-from .routers import events, companies, trends, meta, signals, quality, pages, job_pages
+from .routers import events, companies, trends, meta, signals, quality, pages, job_pages, growth
 
 # Auto-create tables on startup -- convenient for the zero-setup local
 # SQLite path (README's "fastest path"), but this only creates missing
@@ -54,7 +54,7 @@ async def _lifespan(_app):
 
 app = FastAPI(
     lifespan=_lifespan,
-    title="Pulsemap API",
+    title="Hire Quake API",
     description="Labor-market signals (hiring + layoffs) as geo-tagged events.",
     version="0.1.0",
 )
@@ -93,6 +93,7 @@ app.include_router(trends.router)
 app.include_router(meta.router)
 app.include_router(signals.router)
 app.include_router(quality.router)
+app.include_router(growth.router)
 app.include_router(pages.router)
 app.include_router(job_pages.router)
 pages.add_russian(app)

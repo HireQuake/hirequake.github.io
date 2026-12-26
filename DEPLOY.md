@@ -1,4 +1,4 @@
-# Deploying Pulsemap live
+# Deploying Hire Quake live
 
 ## Free, without a server: GitHub Pages
 
@@ -47,6 +47,7 @@ Migrations run on every start. Settings:
 | `API_RATE_LIMIT` | `240/minute` | per visitor address |
 | `MCP_RATE_LIMIT` | `600/minute` | the same for `/mcp`; all users of one assistant share its few addresses |
 | `ALLOWED_ORIGINS` | `*` | who may call the API from another site |
+| `AD_TEXTS` | `backend/ad_texts.db` | the file for the texts of the ads, about 500 MB; `off` keeps only their fingerprints. Never publish it |
 | `PULSEMAP_CONTACT`, `GDELT_CONTACT` | empty | how data sources can reach you |
 
 After a deployment, `/api/health` must say `ok` and `/api/sources` shows which sources answer.

@@ -26,6 +26,7 @@ export function readUrlState(search) {
       workplaces: list("work"),
       skills: list("skill"),
       withSalary: p.get("pay") === "1",
+      noZombies: p.get("fresh") === "1",
       country: p.get("country") || "",
     },
     company: p.get("company") || "",
@@ -45,6 +46,7 @@ export function writeUrlState({ filters: f, viewport, company, event }) {
   if (f.workplaces.length) p.set("work", f.workplaces.join(","));
   if (f.skills.length) p.set("skill", f.skills.join(","));
   if (f.withSalary) p.set("pay", "1");
+  if (f.noZombies) p.set("fresh", "1");
   if (f.country) p.set("country", f.country);
   if (company) p.set("company", company);
   if (event) p.set("event", event);

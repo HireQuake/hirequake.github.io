@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from app.skills import extract
+from app.skills import extract, plain_text
 from ingestion import boards, geo_report
 from ingestion.ats_fetcher import _dedupe_key, workplace
 from ingestion.tech_roles import is_tech
@@ -63,7 +63,7 @@ def parse_item(item, host, now=None):
         "kind": "hiring", "company": boards.display_name("successfactors", host), "title": title, "city": wording, **place,
         "event_date": (now or datetime.now(timezone.utc)) if host in SEEN else None,
         "source_name": "successfactors", "source_url": _field(item, "link"), "confidence": "high", "raw_snippet": wording,
-        "workplace": workplace(f"{title} {location}"), "skills": extract(title, text), "dedupe_key": _dedupe_key("successfactors", f"{host}:{number}"),
+        "workplace": workplace(f"{title} {location}"), "skills": extract(title, text), "text": plain_text(text), "dedupe_key": _dedupe_key("successfactors", f"{host}:{number}"),
     }
 
 

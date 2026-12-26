@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.canonical import ALIASES  # noqa: E402
 from app.database import SessionLocal  # noqa: E402
 from app.jobkey import key_of  # noqa: E402
-from app.models import Event  # noqa: E402
+from app.models import AdText, Event  # noqa: E402
 from app.places import resolve  # noqa: E402
 from ingestion.tech_roles import is_tech  # noqa: E402
 
@@ -32,7 +32,8 @@ def run(db):
     verdict = {}
     gone = [i for i, title in jobs.with_entities(Event.id, Event.title) if not verdict.setdefault(title, is_tech(title))]
     for i in range(0, len(gone), BATCH):
-        db.query(Event).filter(Event.id.in_(gone[i:i + BATCH])).delete(synchronize_session=False)
+        for column in (AdText.event_id, Event.id):      # a new ad may get the number of a deleted one
+            db.query(column.class_).filter(column.in_(gone[i:i + BATCH])).delete(synchronize_session=False)
     renamed = 0
     for row in db.query(Event).filter(Event.company.in_(list(ALIASES))):
         row.company = ALIASES[row.company]

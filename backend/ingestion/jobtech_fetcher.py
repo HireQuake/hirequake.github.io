@@ -63,12 +63,14 @@ def parse(hit):
     if lat and lon and 55 < lat < 70 and 10 < lon < 25:
         # A street address or the middle of a postcode: at least the town.
         place = {**place, "lat": round(lat, 3), "lon": round(lon, 3), "location_precision": "city"}
+    text = (hit["description"] or {}).get("text") or "" if "description" in hit else None
     return {
         "kind": "hiring", "company": company, "title": title, "city": address.get("municipality"), **place,
         "event_date": _utc(hit["publication_date"]), "source_name": SOURCE,
         "source_url": hit.get("webpage_url"), "confidence": "high", "raw_snippet": None,
         "workplace": workplace((hit.get("workplace_model") or {}).get("label")),
-        "skills": extract(title, (hit["description"] or {}).get("text")) if "description" in hit else None,
+        "skills": None if text is None else extract(title, text),
+        "text": text,
         "dedupe_key": _key(hit["id"]),
     }
 
@@ -112,7 +114,7 @@ def run():
     geo_report.reset()
     db = SessionLocal()
     try:
-        read = {key for (key,) in db.query(Event.dedupe_key).filter(Event.source_name == SOURCE, Event.skills.isnot(None))}
+        read = {key for (key,) in db.query(Event.dedupe_key).filter(Event.source_name == SOURCE, Event.skills.isnot(None), Event.text_hash.isnot(None))}
         events = [event for event in map(parse, fetch_all(read=read)) if event]
         inserted, skipped = upsert_events(db, events, seen_at=started)
         close_stale(db, [SOURCE], started)

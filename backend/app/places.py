@@ -91,6 +91,8 @@ _MEANT = {"valencia": "ES", "newcastle": "GB", "merida": "MX", "santa cruz": "US
 # Those countries are found by name and by their cities.
 _NOT_A_COUNTRY = {"AI", "AQ", "BB", "BI", "BM", "BV", "BY", "CC", "CD", "CF", "CW", "CX", "GS", "HM", "IO", "KM", "MG", "MH", "MP", "NF", "NI",
                   "PM", "PN", "SH", "SJ", "SL", "SN", "SR", "ST", "TD", "TF", "TG", "TK", "TL", "TV", "UM", "VI", "WF", "YT"}
+# Codes of Canadian provinces that are also states elsewhere: "Monterrey, NL" and "Recife, PE".
+_NAMESAKES = {"nl": "MX", "pe": "BR"}
 _JAPANESE = {"東京": "Tokyo", "大阪": "Osaka", "福岡": "Fukuoka", "札幌": "Sapporo", "横浜": "Yokohama", "名古屋": "Nagoya",
              "京都": "Kyoto", "静岡": "Shizuoka", "ソウル": "Seoul", "서울": "Seoul", "北京": "Beijing", "上海": "Shanghai"}
 _FILLER = re.compile(
@@ -201,7 +203,8 @@ class _Part:
         """Can this piece describe the area the given city is in?"""
         _, _, country, admin, _ = city
         return (country in self.countries or (country == "US" and admin in self.states)
-                or (country == "CA" and admin in self.provinces))
+                or (country == "CA" and admin in self.provinces)
+                or (country == _NAMESAKES.get(self.text) and city[4] >= 100000))
 
 
 def _cities_named(name):
@@ -298,6 +301,9 @@ def _resolve_one(text):
                 lat, lon = US_STATE_CENTROIDS[state]
                 return Place(lat, lon, state, "US", "city" if state == "DC" else "state")
         for code in sorted(p.provinces):
+            # "NL - Boxmeer", a town too small to be known: the country stands first, a province last.
+            if p is parts[0] and len(parts) > 1 and p.countries and not any("CA" in other.countries for other in areas):
+                continue
             if not countries - p.countries or "CA" in countries:
                 return Place(*_PROVINCES[code][1:], code, "CA", "state")
     for p in areas:
@@ -394,6 +400,12 @@ def resolve_office(text):
         # Without an area only a name that is written out whole can be trusted.
         if place and place.precision == "city" and (areas or n == len(rest) or n > 1):
             return place
+    # "Basic-Fit HQ NL Tilburg": something else first, and the city right behind its country.
+    for code, city in zip(words, words[1:]):
+        if code in areas and len(code) == 2 and city in rest:
+            place = _resolve_text(", ".join([city, *areas]))
+            if place and place.precision == "city" and code in (place.country, place.region):
+                return place
     # "Colorado Springs Colorado": a city that begins like a state.
     for n in (3, 2):
         place = _resolve_text(", ".join([" ".join(words[:n]), *areas])) if areas and len(words) > n else None

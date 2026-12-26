@@ -1,5 +1,5 @@
 // Wording shared by the panels.
-import { LANG, plural, t } from "./i18n.js";
+import { LANG, num, plural, t } from "./i18n.js";
 
 export { plural };
 
@@ -62,3 +62,5 @@ const SOURCES = {
 };
 export const sourceText = (name) => (BOARDS[name]
   ? t("{name} job board", { name: BOARDS[name] }) : SOURCES[name] || (name || t("Unknown")).replaceAll("_", " "));
+
+export const signed = (n) => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : "0");

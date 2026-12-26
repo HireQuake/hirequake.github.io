@@ -69,7 +69,8 @@ TEXTS = {
     "Notices of the last two years, all lines of work: {n}.": "Уведомлений за два года, все отрасли: {n}.",
     "open jobs": "открытых вакансий", "company": "компания", "companies": "компаний", "posted in the last 7 days": "опубликовано за 7 дней",
     "median of {n} published US salaries": "медиана {n} опубликованных зарплат в США", "people in layoff notices, two years": "человек в уведомлениях о сокращениях за два года",
-    "jobs since {day}, at the {n} companies followed all that time": "вакансий с {day} у компаний, за которыми мы следим всё это время ({n})",
+    "jobs since {day}, at the {n} companies followed all that time: {opened} opened, {closed} taken down":
+        "вакансий с {day} у компаний, за которыми мы следим всё это время ({n}): открыто {opened}, снято {closed}",
     "From the employers' own job boards, newest first. Ads older than six months are left out.": "С сайтов самих компаний, сначала новые. Объявления старше полугода не показаны.",
     "New ones by RSS": "Новые по RSS", "Who is hiring": "Кто нанимает", "Skills named with it": "Навыки, которые называют вместе с ним", "Skills named in these jobs": "Навыки из этих вакансий",
     "More": "Ещё", "All skills and places": "Все навыки и города", "{heading}: {n} open, {fresh} posted in the last 7 days. Hiring: {top}.": "{heading}. Открыто: {n}, за 7 дней: {fresh}. Нанимают: {top}.",
@@ -90,6 +91,54 @@ TEXTS = {
     "Open jobs on {day} and now, only at the {n} companies followed for all that time: a newly added employer is not growth.":
         "Открытые вакансии на {day} и сейчас, только у компаний, за которыми мы следим всё это время ({n}): добавленный работодатель не считается ростом.",
     "What grows and what shrinks will be shown from {day}, after a week of unbroken collection.": "Что растёт и что сокращается, будет видно с {day}, когда накопится неделя непрерывного сбора.",
+    # change, age of the ads and how it is counted
+    "Since {day}: {opened} jobs opened, {closed} taken down.": "С {day} открыто вакансий: {opened}, снято: {closed}.",
+    "In the last 7 days: {opened} opened, {closed} taken down.": "За последние 7 дней открыто: {opened}, снято: {closed}.",
+    "Layoff notices in that time: {n}, people in them: {people}. They are not part of the change.":
+        "Уведомлений о сокращениях за это время: {n}, людей в них: {people}. В изменение они не входят.",
+    "How this is counted": "Как это считается", "How it is counted": "Как это считается", "Median age, days": "Медианный возраст, дней",
+    "Age of the ads": "Возраст объявлений", "freshness": "свежесть", "days, median age": "дней, медианный возраст",
+    "older than 60 days": "старше 60 дней", "older than 90 days": "старше 90 дней",
+    "of {n} closed ads came back with the same text": "снятых объявлений вернулись с тем же текстом (всего снято {n})",
+    "Of {n} jobs. An old ad is not proof of a fake one: some positions are hard to fill, and some are open all year.":
+        "По вакансиям: {n}. Старое объявление не доказывает, что оно пустое: одни места трудно закрыть, другие открыты круглый год.",
+    "Not known: its job board does not tell when each ad was published.": "Неизвестен: сайт вакансий компании не сообщает, когда опубликовано каждое объявление.",
+    "How long jobs have been open": "Как давно открыты вакансии", "All jobs": "Все вакансии", "Jobs with a date": "Вакансий с датой",
+    "Over 60 days": "Старше 60 дней", "Over 90 days": "Старше 90 дней",
+    "Open jobs whose job board tells when they were published. An old ad is not proof of a fake one.":
+        "Открытые вакансии, для которых известна дата публикации. Старое объявление не доказывает, что оно пустое.",
+    "Jobs for beginners": "Вакансии для начинающих", "Intern and junior": "Стажёры и junior", "Senior and above": "Senior и выше", "Level not named": "Уровень не указан",
+    "Read from the job title. Most titles name no level, so compare the kinds of work with each other. The change month by month is being collected.":
+        "По названию вакансии. В большинстве названий уровня нет, поэтому сравнивайте направления между собой. Изменение по месяцам пока накапливается.",
+    "Where the numbers come from, what they leave out and how sure they are.": "Откуда взяты цифры, чего в них нет и насколько они точны.",
+    "Where the numbers come from": "Откуда взяты цифры", "What grew and what shrank": "Что выросло и что сократилось", "What is guessed": "Что определяется приблизительно",
+    "Every job is read from the employer's own job board or a public job service, every layoff from an official notice or the European Restructuring Monitor. Each links to its source.":
+        "Каждая вакансия взята с сайта самого работодателя или из государственной службы занятости, каждое сокращение — из официального уведомления или European Restructuring Monitor. У каждой записи есть ссылка на источник.",
+    "Not every employer is covered. Nothing is read where a site forbids it, which is why Google, Amazon, Apple and Meta are missing. Almost half of the jobs are in the US. So compare shares and changes, not totals.":
+        "Здесь есть не все работодатели. Если сайт запрещает автоматическое чтение, мы его не читаем, поэтому нет Google, Amazon, Apple и Meta. Почти половина вакансий находится в США. Поэтому сравнивайте доли и изменения, а не общие числа.",
+    "Ads of one company with the same title and skills are one job, in however many cities they appear.":
+        "Объявления одной компании с одинаковыми названием и навыками считаются одной вакансией, в скольких бы городах они ни появились.",
+    "Net change = jobs opened minus jobs taken down, over 7 or 30 days. An employer is counted only if it was followed for the whole time with all of its job boards: a newly added source is not growth.":
+        "Изменение = открытые вакансии минус снятые, за 7 или 30 дней. Работодатель учитывается, только если мы всё это время следили за всеми его сайтами вакансий: новый источник — это не рост.",
+    "If a job board does not answer, its jobs are neither open nor closed until it does. Nothing is shown before a week of unbroken collection.":
+        "Если сайт вакансий не отвечает, его вакансии не считаются ни открытыми, ни снятыми, пока он не ответит. До недели непрерывного сбора изменения не показываются.",
+    "People in layoff notices are shown next to the change and are not subtracted. A notice covers every line of work, may name another place than the one where people worked, and is filed weeks or months ahead.":
+        "Люди из уведомлений о сокращениях показаны рядом с изменением и не вычитаются из него. Уведомление охватывает все профессии, может называть не то место, где люди работали, и подаётся за недели или месяцы.",
+    "A job that is taken down was filled, cancelled or moved. The source does not say which.": "Снятую вакансию закрыли, отменили или перенесли. Что именно, источник не сообщает.",
+    "The age is counted from the day the employer published the ad. Workday tells no more than 30 days, SuccessFactors and HRMOS no date at all for older ads. Personio and Breezy give dates that differ from those on their own pages. Employers with more than a fifth of their jobs on these five get no number: the few dates that are known would mislead.":
+        "Возраст считается со дня, когда работодатель опубликовал объявление. Workday не сообщает возраст больше 30 дней, SuccessFactors и HRMOS не дают дат для старых объявлений. Personio и Breezy дают даты, которые расходятся с датами на их же страницах. Если на этих пяти системах больше пятой части вакансий работодателя, числа у него нет: немногие известные даты ввели бы в заблуждение.",
+    "The dates of 80 random old ads were compared with their pages. On the other job boards 45 pages showed a date, and 44 of them agreed with ours within a day.":
+        "Даты 80 случайных старых объявлений сверены с их страницами. На остальных системах дату показали 45 страниц, и 44 из них совпали с нашими с точностью до дня.",
+    "Freshness is 100 minus half of the percentage older than 60 days minus half of the percentage older than 90 days. 100 means that nothing is older than 60 days, 0 that everything is older than 90. The limits are conventions, not findings.":
+        "Свежесть — это 100 минус половина процента объявлений старше 60 дней и минус половина процента старше 90. 100 значит, что нет ничего старше 60 дней, 0 — что всё старше 90. Эти границы условны, а не найдены исследованием.",
+    "Once at least 10 ads of an employer were taken down, the score also counts how many came back within 90 days as a new ad with the same text in the same place. It takes off up to half of the score.":
+        "Когда у работодателя снято хотя бы 10 объявлений, оценка учитывает и то, сколько из них за 90 дней вернулись как новые, с тем же текстом и в том же месте. Это снижает оценку не больше чем вдвое.",
+    "This does not show that a job is fake. Hard searches take long, some jobs are open all year, and jobs that are filled fast are seen less often among the open ones. Half of all tech jobs here have been open for about two months or longer.":
+        "Это не доказывает, что вакансия пустая. Редкого специалиста ищут долго, некоторые места открыты круглый год, а быстро закрытые вакансии реже попадают в число открытых. Половина всех IT-вакансий здесь открыта около двух месяцев и дольше.",
+    "The kind of work and the seniority are read from the job title. In a check of 300 jobs by hand, about 5% were not tech jobs, 4% had the wrong kind of work and 3% the wrong seniority; the rules were corrected after that.":
+        "Направление и уровень определяются по названию вакансии. При ручной проверке 300 вакансий около 5% оказались не из IT, у 4% было неверное направление и у 3% неверный уровень; после этого правила исправлены.",
+    "Skills are the technologies that the ad names. It may name some that the job does not require.":
+        "Навыки — это технологии, названные в объявлении. Среди них бывают и те, которые для работы не обязательны.",
 }
 
 COUNTRIES = {

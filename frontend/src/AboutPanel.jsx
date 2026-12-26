@@ -30,9 +30,9 @@ function Detail({ text }) {
 export default function AboutPanel({ onClose }) {
   return (
     <div className="about-backdrop" onClick={onClose}>
-      <div className="panel about-panel" role="dialog" aria-label={t("About Pulsemap")} onClick={(e) => e.stopPropagation()}>
+      <div className="panel about-panel" role="dialog" aria-label={t("About Hire Quake")} onClick={(e) => e.stopPropagation()}>
         <div className="card-top">
-          <span className="panel-title">{t("About Pulsemap")}</span>
+          <span className="panel-title">{t("About Hire Quake")}</span>
           <span>
             <button className="link-btn" onClick={changeLanguage}>{t("По-русски")}</button>
             <button className="close-btn" onClick={onClose} aria-label={t("Close")}>×</button>

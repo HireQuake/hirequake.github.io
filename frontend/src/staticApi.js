@@ -68,7 +68,7 @@ export function createStaticApi(base, fetchImpl = (...args) => fetch(...args)) {
     },
     fetchLinks: () => load("links"),
     fetchSearchPages: () => load("search-pages"),
-    fetchSignals: () => load("signals"),
+    fetchDelta: (days) => load(`delta-${days}`),
     fetchMeta: () => load("meta"),
     fetchCompanies: () => load("companies"),
     fetchSourceHealth: async () => refreshHealth(await load("sources")),

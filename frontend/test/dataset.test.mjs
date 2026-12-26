@@ -152,6 +152,14 @@ check("ads older than six months are hidden by default, layoffs are not", () => 
   assert.equal(writeUrlState({ filters: usual }), "?");
 });
 
+check("zombie jobs can be hidden: old ads go, unknown dates and layoffs stay", () => {
+  const usual = readUrlState("?fresh=1").filters;
+  const list = [event({ t: NOW - 80 * DAY }), event({ t: NOW - 100 * DAY }), event({ t: NaN }), event({ kind: "layoff", t: NOW - 100 * DAY })];
+  assert.equal(filterEvents(list, usual, NOW).length, 3);
+  assert.equal(writeUrlState({ filters: usual }), "?fresh=1");
+  assert.equal(pageKey({ ...usual, skills: ["Go"] }), null);
+});
+
 check("filters name their page only when it shows the same jobs", () => {
   const usual = readUrlState("").filters;
   assert.equal(pageKey(usual), null);

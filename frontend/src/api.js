@@ -9,6 +9,6 @@ const api = STATIC_DATA ? createStaticApi(STATIC_DATA) : server;
 
 export const IS_STATIC = Boolean(STATIC_DATA);
 export const {
-  buildExportUrl, fetchLinks, fetchMap, fetchOverview, fetchSearchPages, fetchSignals, fetchMeta, fetchSourceHealth,
+  buildExportUrl, fetchLinks, fetchMap, fetchOverview, fetchSearchPages, fetchDelta, fetchMeta, fetchSourceHealth,
   fetchCompanies, fetchCompanyTimeline, fetchTrends,
 } = api;
