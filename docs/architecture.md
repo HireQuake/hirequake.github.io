@@ -3,7 +3,7 @@
 The project has three parts that meet only at the database: **collecting**, **serving**, **showing**. Each can be run, tested and replaced without the others.
 
 ```
-ostinato.io/
+HireQuake.io/
 ├── backend/
 │   ├── ingestion/        collecting: one module per source, plus what they share
 │   ├── app/              serving: the rules for the data, the API, pages, MCP, Telegram

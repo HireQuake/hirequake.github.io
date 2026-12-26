@@ -3,7 +3,7 @@
 > The log of decisions, and of the bugs that led to them, in the order they were made. Numbers and file lists
 > in the older parts describe the project at that time. For how it works today, see [architecture.md](architecture.md).
 
-[![CI](https://github.com/Yedman3585/ostinato.io/actions/workflows/ci.yml/badge.svg)](https://github.com/Yedman3585/ostinato.io/actions/workflows/ci.yml)
+[![CI](https://github.com/Yedman3585/HireQuake.io/actions/workflows/ci.yml/badge.svg)](https://github.com/Yedman3585/HireQuake.io/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../LICENSE)
 
 Interactive world-map view of IT hiring vs. layoffs. "Flightradar for the

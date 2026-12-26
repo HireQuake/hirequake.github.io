@@ -4,7 +4,7 @@
 
 **The tech job market on one map: who is hiring, who is cutting, and where.**
 
-[![CI](https://github.com/Yedman3585/ostinato.io/actions/workflows/ci.yml/badge.svg)](https://github.com/Yedman3585/ostinato.io/actions/workflows/ci.yml)
+[![CI](https://github.com/Yedman3585/HireQuake.io/actions/workflows/ci.yml/badge.svg)](https://github.com/Yedman3585/HireQuake.io/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
 ![React](https://img.shields.io/badge/React-MapLibre%20GL-61DAFB?logo=react&logoColor=black)
@@ -66,8 +66,8 @@ Zoomed in, every job is an icon for its kind of work, and layoffs are red. The i
 With Docker:
 
 ```bash
-git clone https://github.com/Yedman3585/ostinato.io.git
-cd ostinato.io
+git clone https://github.com/Yedman3585/HireQuake.io.git
+cd HireQuake.io
 docker compose up --build -d
 ```
 
